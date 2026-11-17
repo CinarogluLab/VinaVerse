@@ -1,0 +1,17 @@
+vinaverse: zero each particle's personal-best position. Upstream builds every particle as a stack local
+(`bird single_bird;` in the pso constructor) and never sets pbest_pos (Vina's vec default constructor leaves it
+uninitialised), then reads it in the QPSO / social-learning updates. The value was stack garbage, so the
+result depended on the build: -O0 (upstream's Makefile) and -O1..-O3 docked differently with the same seed.
+Zero, as zero-init-arrays.patch does for the heap arrays and as the core port (core/src/lib/empso.cpp) assumes.
+Applies after zero-init-arrays.patch (context taken from the patched file).
+
+--- a/src/lib/pso.cpp	2026-10-27 13:13:12.503964102 +0300
++++ b/src/lib/pso.cpp	2026-10-27 13:13:12.517964112 +0300
+@@ -55,6 +55,7 @@
+ 		for(i=0;i<this->number;i++)
+ 		{
+ 			bird single_bird;
++			single_bird.pbest_pos = vec(0, 0, 0); // vinaverse: was left uninitialised (stack garbage)
+ 			single_bird.pbest_fit = 1.7976931348623158e+308;
+ 			single_bird.tmp_fit = 1.7976931348623158e+308;
+ 			single_bird.learning_rate = 1;

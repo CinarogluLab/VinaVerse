@@ -1,0 +1,29 @@
+vinaverse: value-initialise (zero) the PSO arrays allocated with new T[n]. Upstream reads them before writing
+(e.g. gbest_torsion in the first velocity update, PersonalBest[] compared before set), so results depended
+on heap contents (same seed, cpu=1: output changes with MALLOC_PERTURB_). Zero = a fresh process's first
+task in practice. Same maintainer approval as seed-from-rng.patch (reproducible oracles), 2026-10-26.
+
+--- a/src/lib/pso.cpp
++++ b/src/lib/pso.cpp
+@@ -43,7 +43,7 @@
+ 		  this->R1Min_ = 0;
+ 		  this->R2Max_ = 1;
+ 		  this->R2Min_ = 0;
+-		  pso::gbest_torsion = new fl[torsionSize];
++		  pso::gbest_torsion = new fl[torsionSize]();
+ 		  init(g,c);
+ 		
+ 	}
+@@ -70,9 +70,9 @@
+ 			single_bird.current_orientation = tmp_o;
+ 			
+ 			//init. the array for the number of torsion
+-			single_bird.current_torsion=new fl[this->torsionSize];
+-			single_bird.vT=new fl[this->torsionSize];
+-			single_bird.pbest_torsion=new fl[this->torsionSize];
++			single_bird.current_torsion=new fl[this->torsionSize]();
++			single_bird.vT=new fl[this->torsionSize]();
++			single_bird.pbest_torsion=new fl[this->torsionSize]();
+ 			
+ 			for(int x=0;x<this->torsionSize;x++)						//init. all the torsion that the ligand has
+ 			{

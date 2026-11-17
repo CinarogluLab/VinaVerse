@@ -1,0 +1,234 @@
+vinaverse: compute vinaSH's halogen / sulfur angle correctly in the score_only paths (terms.cpp prints the
+per-term values, naive_non_cache.cpp gives the affinity); remove UB in cache.cpp; model.h befriends the helper.
+Approved by maintainer 2026-10-25 ('paper terms + fixed oracle'). non_cache.cpp / model.cpp (refinement,
+intramolecular) are NOT patched.
+
+--- a/src/lib/vz_xbsh_theta.h
++++ b/src/lib/vz_xbsh_theta.h
+@@ -0,0 +1,39 @@
++/* vinaverse: C–X···A / C(ar)–S···A angle for vinaSH's halogen and sulfur terms, from current coordinates on
++   the donor's side. Replaces upstream blocks that left θ uninitialised, overwrote the halogen angle with 180,
++   or used a shadowing declaration (docs/engines/vina_xb.md). Degrees; 0 = no σ-hole; 180 = not an XB/SH pair. */
++#ifndef VZ_XBSH_THETA_H
++#define VZ_XBSH_THETA_H
++
++#include "model.h"
++
++inline fl vz_donor_theta(const model& m, const atom& d, const vec& d_coords, const vec& acc_coords) {
++	if (xs_is_halogen(d.xs)) {
++		fl theta = 0; // no C–X bond: no σ-hole
++		VINA_FOR_IN(k, d.bonds) {
++			const atom_index& n = d.bonds[k].connected_atom_index;
++			if (m.get_atom(n).el == EL_TYPE_C)
++				theta = angle(d_coords - m.atom_coords(n), d_coords - acc_coords); // last carbon wins, as upstream
++		}
++		return theta;
++	}
++	if (d.bonds.size() != 2) return 0; // sulfur must have exactly two bonds
++	fl best = 0;                           // max over aromatic-carbon neighbours, as upstream
++	VINA_FOR_IN(k, d.bonds) {
++		const atom_index& n = d.bonds[k].connected_atom_index;
++		if (m.get_atom(n).ad == AD_TYPE_A) {
++			fl t = angle(d_coords - m.atom_coords(n), d_coords - acc_coords);
++			if (t > best) best = t;
++		}
++	}
++	return best;
++}
++
++inline fl vz_pair_theta(const model& m, const atom& a, const vec& a_coords, const atom& b, const vec& b_coords) {
++	if (xs_hal_any_bond_possible(a.xs, b.xs))
++		return xs_is_halogen(a.xs) ? vz_donor_theta(m, a, a_coords, b_coords) : vz_donor_theta(m, b, b_coords, a_coords);
++	if (xs_sul_bond_possible(a.xs, b.xs))
++		return xs_is_S(a.xs) ? vz_donor_theta(m, a, a_coords, b_coords) : vz_donor_theta(m, b, b_coords, a_coords);
++	return 180;
++}
++
++#endif
+--- a/src/lib/model.h
++++ b/src/lib/model.h
+@@ -180,6 +180,7 @@
+ 	friend struct appender_info;
+ 	friend struct pdbqt_initializer;
+ 	friend struct model_test;
++	friend fl vz_donor_theta(const model& m, const atom& d, const vec& d_coords, const vec& acc_coords); // vinaverse
+ 
+ 	model() : m_num_movable_atoms(0), m_atom_typing_used(atom_type::XS) {};
+ 
+--- a/src/lib/terms.cpp
++++ b/src/lib/terms.cpp
+@@ -21,6 +21,7 @@
+ */
+ #include <iostream>
+ #include "terms.h"
++#include "vz_xbsh_theta.h"
+ #include "brick.h"
+ 
+ conf_independent_inputs::operator flv() const {
+@@ -163,69 +164,8 @@
+ void terms::eval_additive_aux(const model& m, const atom_index& i, const atom_index& j, fl r, flv& out) const { // out is added to
+ 	const atom& a = m.get_atom(i);
+ 	const atom& b = m.get_atom(j);
+-    fl theta;
+-    vec random = vec(-11.183, -19.157, -34.745);
+-/*************************************************************************************************************/
+-    
+-    if (xs_hal_any_bond_possible(a.xs, b.xs)) {     //if there is a halogen bond possible, we need the angle
+-        if (xs_is_halogen(a.xs)) {                  //a is the halogen, b is the acceptor
+-            vec a_coords = m.coords[i.i];           //coords of halogen
+-            const std::vector<bond>& bonds = a.bonds;
+-            VINA_FOR_IN(j, bonds) {
+-                const bond& bs = bonds[j];
+-                const atom& c = m.get_atom(bs.connected_atom_index);
+-                if(c.el == EL_TYPE_C){              //the halogen needs to be connected to a carbon
+-                    vec C_coords = m.coords[bs.connected_atom_index.i];     //coords of carbon
+-                    vec v1 = a_coords - C_coords;  //vector between halogen and carbon
+-                    vec v2 = a_coords - b.coords;  //vector between halogen and acceptor
+-                    theta = angle(v1, v2);
+-                }
+-            }
+-        }
+-        else {                                      //b is the halogen, a is the acceptor (might never happen?)
+-            vec b_coords = m.coords[i.i];           //coords of halogen
+-            const std::vector<bond>& bonds = b.bonds;
+-            VINA_FOR_IN(j, bonds) {
+-                const bond& bs = bonds[j];
+-                const atom& c = m.get_atom(bs.connected_atom_index);
+-                if(c.el == EL_TYPE_C){              //the halogen needs to be connected to a carbon
+-                    vec C_coords = m.coords[bs.connected_atom_index.i];     //coords of carbon
+-                    vec v1 = b_coords - C_coords;  //vector between halogen and carbon
+-                    vec v2 = b_coords - a.coords;  //vector between halogen and acceptor
+-                    fl theta = angle(v1, v2);
+-                }
+-            }
+-        }
+-    }
+-    if (xs_sul_bond_possible(a.xs, b.xs)) {     //if there is a halogen bond possible, we need the angle
+-        if (xs_is_S(a.xs)) {                    //a is the sulfur, b is the acceptor
+-            const std::vector<bond>& bonds = a.bonds;
+-            if (bonds.size() == 2) {          //sulfur must be bonded to exactly two carbons
+-                flv theta_holder;
+-                vec a_coords = m.coords[i.i];           //coords of sulfur
+-                VINA_FOR_IN(j, bonds) {
+-                    const bond& bs = bonds[j];
+-                    const atom& c = m.get_atom(bs.connected_atom_index);
+-                    if(c.ad == AD_TYPE_A){              //the sulfur needs to be connected to an aromatic carbon
+-                        vec C_coords = m.coords[bs.connected_atom_index.i];     //coords of carbon
+-                        vec v1 = a_coords - C_coords;  //vector between sulfur and carbon
+-                        vec v2 = a_coords - b.coords;  //vector between sulfur and acceptor
+-                        theta_holder.push_back(angle(v1, v2));
+-                    }
+-                    else {
+-                        theta_holder.push_back(0);         //if the sulfur is bonded to a non-aromatic carbon, the angle is 0
+-                    }
+-                }
+-                theta = theta_holder[0] > theta_holder[1] ? theta_holder[0] : theta_holder[1]; //only care about the bigger angle
+-            }
+-            else {                  //if the sulfur doesn't have exactly 2 bonds, set theat to 0
+-                theta = 0;
+-            }
+-        }
+-    }
+-    else {
+-        theta = 180;
+-    }
++    // vinaverse: θ from current coordinates on the donor's side (was uninitialised / overwritten / stale)
++    fl theta = vz_pair_theta(m, a, m.atom_coords(i), b, m.atom_coords(j));
+     fl theta_rounded = floor(theta*10+0.5)/10;
+     
+ /*************************************************************************************************************/
+--- a/src/lib/naive_non_cache.cpp
++++ b/src/lib/naive_non_cache.cpp
+@@ -21,6 +21,7 @@
+ */
+ 
+ #include "naive_non_cache.h"
++#include "vz_xbsh_theta.h"
+ #include "curl.h"
+ 
+ naive_non_cache::naive_non_cache(const precalculate* p_) : p(p_) {}
+@@ -43,62 +44,8 @@
+ 			if(t2 >= n) continue;
+ 			vec r_ba; r_ba = a_coords - b.coords;
+ 			fl r2 = sqr(r_ba);
+-            fl theta;
+-            if (xs_hal_any_bond_possible(a.xs, b.xs)) {     //if there is a halogen bond possible, we need the angle
+-                if (xs_is_halogen(a.xs)) {                  //a is the halogen, b is the acceptor
+-                    const std::vector<bond>& bonds = a.bonds;
+-                    VINA_FOR_IN(j, bonds) {
+-                        const bond& bs = bonds[j];
+-                        const atom& c = m.get_atom(bs.connected_atom_index);
+-                        if(c.el == EL_TYPE_C){              //the halogen needs to be connected to a carbon
+-                            vec C_coords = m.coords[bs.connected_atom_index.i];     //coords of carbon
+-                            vec v1 = a_coords - C_coords;  //vector between halogen and carbon
+-                            vec v2 = a_coords - b.coords;  //vector between halogen and acceptor
+-                            theta = angle(v1, v2);
+-                        }
+-                    }
+-                }
+-                else {                                  //b is the halogen, a is the acceptor (might never happen?)
+-                    const std::vector<bond>& bonds = b.bonds;
+-                    VINA_FOR_IN(j, bonds) {
+-                        const bond& bs = bonds[j];
+-                        const atom& c = m.get_atom(bs.connected_atom_index);
+-                        if(c.el == EL_TYPE_C){              //the halogen needs to be connected to a carbon
+-                            vec v1 = b.coords - c.coords;  //vector between halogen and carbon
+-                            vec v2 = b.coords - a_coords;  //vector between halogen and acceptor
+-                            fl theta = angle(v1, v2);
+-                        }
+-                    }
+-                }
+-            }
+-            if (xs_sul_bond_possible(a.xs, b.xs)) {     //if there is a halogen bond possible, we need the angle
+-                if (xs_is_S(a.xs)) {                    //a is the sulfur, b is the acceptor
+-                    const std::vector<bond>& bonds = a.bonds;
+-                    if (bonds.size() == 2) {          //sulfur must be bonded to exactly two carbons
+-                        flv theta_holder;
+-                        VINA_FOR_IN(j, bonds) {
+-                            const bond& bs = bonds[j];
+-                            const atom& c = m.get_atom(bs.connected_atom_index);
+-                            if(c.ad == AD_TYPE_A){              //the sulfur needs to be connected to an aromatic carbon
+-                                vec C_coords = m.coords[bs.connected_atom_index.i];     //coords of carbon
+-                                vec v1 = a_coords - C_coords;  //vector between sulfur and carbon
+-                                vec v2 = a_coords - b.coords;  //vector between sulfur and acceptor
+-                                theta_holder.push_back(angle(v1, v2));
+-                            }
+-                            else {
+-                                theta_holder.push_back(0);         //if the sulfur is bonded to a non-aromatic carbon, the angle is 0
+-                            }
+-                        }
+-                        theta = theta_holder[0] > theta_holder[1] ? theta_holder[0] : theta_holder[1]; //only care about the bigger angle
+-                    }
+-                    else {                  //if the sulfur doesn't have exactly 2 bonds, set theat to 0
+-                        theta = 0;
+-                    }
+-                }
+-            }
+-            else {
+-                theta = 180;
+-            }
++            // vinaverse: θ from current coordinates on the donor's side (was uninitialised / overwritten)
++            fl theta = vz_pair_theta(m, a, a_coords, b, b.coords);
+ 			if(r2 < cutoff_sqr) {
+ 				sz type_pair_index = get_type_pair_index(p->atom_typing_used(), a, b);
+                 this_e +=  p->eval_fast(type_pair_index, r2, theta);
+--- a/src/lib/cache.cpp
++++ b/src/lib/cache.cpp
+@@ -185,7 +185,7 @@
+ 			const sz t1 = a.get(atu);
+ 			if(t1 >= nat) continue;
+ 			const fl r2 = vec_distance_sqr(a.coords, probe_coords);
+-						fl theta;
++						fl theta = 180; // vinaverse: was uninitialised (UB); grid can't hold ligand-side angles
+             if (xs_is_halogen(a.xs)) {                      //find an angle if a halogen
+                 const std::vector<bond>& bonds = a.bonds;
+                 VINA_FOR_IN(j, bonds) {
+@@ -282,7 +282,7 @@
+ 					const sz t1 = a.get(atu);
+ 					if(t1 >= nat) continue;
+ 					const fl r2 = vec_distance_sqr(a.coords, probe_coords);
+-                    fl theta;
++                    fl theta = 180; // vinaverse: was uninitialised (UB); grid can't hold ligand-side angles
+                     if (xs_is_halogen(a.xs)) {                      //find an angle if a halogen
+                         const std::vector<bond>& bonds = a.bonds;
+                         VINA_FOR_IN(j, bonds) {

@@ -1,0 +1,13 @@
+{
+ "source": "GlycoTorchVina oracle (recipes/GlycoTorchVina) instrumented in a scratch copy to print model::eval_chi(1, 0) after --score_only (engines/ untouched), 2026-10-27; poses: vv_core --scoring glycotorch, 2axm, seed 1, exhaustiveness 2",
+ "chi": {
+  "ligand.pdbqt": 2.575272639,
+  "pose0.pdbqt": 4.853049261,
+  "pose1.pdbqt": 4.653937997,
+  "pose2.pdbqt": 10.118607185,
+  "pose3.pdbqt": 10.648883299,
+  "pose4.pdbqt": 8.433697304,
+  "pose5.pdbqt": 12.208946937,
+  "pose6.pdbqt": 10.718981029
+ }
+}

@@ -1,0 +1,24 @@
+vinaverse: seed the C rand() stream from Vina's --seed-driven rng instead of the wall clock.
+Upstream srand((unsigned)time(NULL)) made runs irreproducible (same seed, cpu=1, different poses).
+Re-seeding on every call is kept; only the seed source changes. Approved by maintainer 2026-10-25.
+
+--- a/src/lib/mpso_mutate.cpp
++++ b/src/lib/mpso_mutate.cpp
+@@ -63,7 +63,7 @@
+ 	sz which = sz(which_int);
+ 	VINA_CHECK(which < mutable_entities_num);
+ 
+-	srand((unsigned)time(NULL));
++	srand((unsigned)generator()); // vinaverse: was time(NULL), which ignored --seed
+ 	double a_cm, w_cm, r_cm, alpha_cm, beta_cm, isupdate;
+ 	int y, mc_par=0;
+ 
+@@ -261,7 +261,7 @@
+ 	sz which = sz(which_int);
+ 	VINA_CHECK(which < mutable_entities_num);
+ 
+-	srand((unsigned)time(NULL));
++	srand((unsigned)generator()); // vinaverse: was time(NULL), which ignored --seed
+ 	double  w_cm, r_cm, isupdate;
+ 	int y, mc_par=0;
+ 

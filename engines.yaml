@@ -1,0 +1,128 @@
+# vinaverse registry: single source of truth for every method.
+#
+
+
+methods:
+  # --- search algorithms ----------------------------------------------------
+  autodock_vina:
+    kind: both
+    url: https://github.com/ccsb-scripps/AutoDock-Vina
+    license: Apache-2.0
+    doi: [10.1002/jcc.21334, 10.1021/acs.jcim.1c00203]
+
+  qvina:
+    kind: search
+    url: https://github.com/QVina/qvina
+    license: Apache-2.0
+    doi: [10.1093/bioinformatics/btv082]
+
+  qvina-w:
+    kind: search
+    url: https://github.com/QVina/qvina
+    license: Apache-2.0
+    doi: [10.1038/s41598-017-15571-7]
+
+  idock:
+    kind: search
+    url: https://github.com/gloglita/idock
+    license: Apache-2.0
+    doi: [10.1109/CIBCB.2012.6217214]
+
+  vina_aco:
+    kind: search
+    url: https://github.com/CinarogluLab/Vina-ACO
+    license: Apache-2.0
+    doi: []               # paper in review per upstream README
+
+  psovina:
+    kind: search
+    url: https://sourceforge.net/projects/psovina/files/psovina-1.1.tar.gz
+    license: LicenseRef-CBBio   # LICENSE_PSOVINA (+ LICENSE_VINA, NOTICES_VINA) in the tarball
+    doi: [10.1142/S0219720015410073]
+
+  fireflyvina2ls:
+    kind: search
+    url: https://github.com/MarcusAo/FireflyVina2LS
+    license: LicenseRef-CBBio   # LICENSE_FIREFLYVINA2LS: non-commercial; cite CBBio papers, link cbbio.cis.umac.mo, retain the license file
+    doi: [10.1145/3405758.3405761]               
+
+  psovina2ls:
+    kind: search
+    url: https://github.com/GiottoTai/PSOVina2LS_1.1
+    license: LicenseRef-CBBio   # LICENSE_PSOVINA2LS inside the tarball
+    doi: [10.1109/cec.2016.7743869]
+
+  rdpsovina:
+    kind: search
+    url: https://github.com/li-jin-xing/RDPSOVina
+    license: NONE
+    doi: [10.1007/s10822-022-00455-4]
+
+  mpsovina:
+    kind: search
+    url: https://github.com/li-jin-xing/MPSOVina
+    license: NONE
+    doi: [10.1186/s12859-022-04711-0]
+
+  empsovina:
+    kind: search
+    url: https://github.com/li-jin-xing/EMPSOVina
+    license: NONE
+    doi: [10.1186/s12859-022-04711-0]               
+
+  gwovina:
+    kind: search
+    url: https://github.com/NiBoyang/gwovina
+    license: LicenseRef-CBBio   # LICENSE_GWOVINA
+    doi: [10.1111/cbdd.13764]
+
+  fwavina:
+    kind: search
+    url: https://github.com/eddyblue/FWAVina
+    license: NONE
+    doi: [10.1016/j.compbiolchem.2020.107363]
+
+  autodock_koto:
+    kind: search
+    url: https://github.com/codezhouj/Molecular_Docking   # subdir Koto/
+    license: NONE
+    doi: [10.1109/tevc.2022.3225632]
+      in recipes/autodock_koto/*.patch.
+
+  # --- scoring functions ----------------------------------------------------
+  smina:
+    kind: scoring         # dkoes_scoring, dkoes_fast, …, custom; list to confirm from `smina --help`
+    url: https://git.code.sf.net/p/smina/code
+    license: GPL-2.0      # LICENSE.GNU (+ LICENSE.APACHE for Vina-derived parts); never copy into core/ (§7)
+    doi: [10.1021/ci300604z]
+
+  mvina:
+    kind: scoring         # mvina_set1: re-fitted Vina weights
+    url: https://github.com/sontungngo/mvina
+    license: NONE
+    doi: [10.1002/jcc.26779]
+
+  vina_xb:
+    kind: scoring         # xbsf
+    url: https://github.com/sirimullalab/vinaXB
+    license: Apache-2.0   # source_code/LICENSE
+    doi: [10.1186/s13321-016-0139-1]
+
+  vinaSH:
+    kind: scoring         # sulfur
+    url: https://github.com/ssirimulla/vinaSH
+    license: Apache-2.0   # source_code/LICENSE (Vina's file, shipped with the modified tree)
+    doi: [10.1021/acs.jcim.6b00236]
+
+  vina_carb:
+    kind: scoring         # chi
+    url: https://github.com/Alicecomma/VinaCarb
+    license: Apache-2.0
+    doi: [10.1021/acs.jctc.5b00834]
+
+  GlycoTorchVina:
+    kind: scoring         # gtv
+    url: https://github.com/EricBoittier/GlycoTorch-Vina
+    license: Apache-2.0   # autodock_vina_1_1_2/LICENSE (Vina's file, shipped with the modified tree)
+    doi: [10.1021/acs.jcim.0c00373]
+

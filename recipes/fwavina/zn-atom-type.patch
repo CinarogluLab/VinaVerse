@@ -1,0 +1,35 @@
+vinaverse: restore Vina 1.1.2's Zn atom type (row 15), which FWAVina replaced by Ru.
+Upstream comment (GBK): "replaced Zn with Ru, parameters set here"; the Vina 1.1.2 Zn row is left commented out
+below the table. Without it a receptor with Zn fails to parse ("Zn is not a valid AutoDock type"), which
+dropped 45 of the 428 PoseBusters complexes from the fwa benchmark. The Zn row is Vina 1.1.2's verbatim (as
+QuickVina 2 and core). Only inputs with Zn or Ru atoms change; others dock bitwise as before (oracle gate).
+
+--- a/atom_constants.h	2026-10-27 13:07:31.688868830 +0300
++++ b/atom_constants.h	2026-10-27 13:07:31.702868754 +0300
+@@ -55,7 +55,7 @@
+ const sz AD_TYPE_HD   = 12;
+ const sz AD_TYPE_Mg   = 13;
+ const sz AD_TYPE_Mn   = 14;
+-const sz AD_TYPE_Ru   = 15;
++const sz AD_TYPE_Zn   = 15;
+ const sz AD_TYPE_Ca   = 16;
+ const sz AD_TYPE_Fe   = 17;
+ const sz AD_TYPE_Cl   = 18;
+@@ -130,7 +130,7 @@
+ 	{"HD",    1.00000,    0.02000,    0.00051,    0.00000,   0.37}, // 12
+ 	{"Mg",    0.65000,    0.87500,   -0.00110,    1.56000,   1.30}, // 13
+ 	{"Mn",    0.65000,    0.87500,   -0.00110,    2.14000,   1.39}, // 14
+-	{"Ru",    1.48000,    0.05600,   -0.00110,   12.00000,   1.25}, // 15
++	{"Zn",    0.74000,    0.55000,   -0.00110,    1.70000,   1.31}, // 15
+ 	{"Ca",    0.99000,    0.55000,   -0.00110,    2.77000,   1.74}, // 16
+ 	{"Fe",    0.65000,    0.01000,   -0.00110,    1.84000,   1.25}, // 17
+ 	{"Cl",    2.04500,    0.27600,   -0.00110,   35.82350,   0.99}, // 18
+@@ -198,7 +198,7 @@
+ 		case AD_TYPE_HD   : return EL_TYPE_H;
+ 		case AD_TYPE_Mg   : return EL_TYPE_Met;
+ 		case AD_TYPE_Mn   : return EL_TYPE_Met;
+-		case AD_TYPE_Ru   : return EL_TYPE_Met;
++		case AD_TYPE_Zn   : return EL_TYPE_Met;
+ 		case AD_TYPE_Ca   : return EL_TYPE_Met;
+ 		case AD_TYPE_Fe   : return EL_TYPE_Met;
+ 		case AD_TYPE_Cl   : return EL_TYPE_Cl;

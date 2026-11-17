@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vinaverse"
+version = "0.0.1"
+requires-python = ">=3.10"
+dependencies = ["pyyaml", "numpy"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+vv = "vinaverse.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+addopts = "-m 'not oracle and not gpu and not parity'"   # `pytest -m oracle` etc. overrides
+markers = [
+    "oracle: needs a built CPU oracle binary (make oracle ENGINE=x)",
+    "gpu: needs an NVIDIA GPU",
+    "parity: vv_core vs CPU-oracle parity (slow)",
+]

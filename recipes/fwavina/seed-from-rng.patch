@@ -1,0 +1,28 @@
+vinaverse: seed the C rand() shuffle from Vina's --seed-driven rng instead of the wall clock.
+Upstream GetRandomArray called srand((int)time(0)) on every shuffle, so runs were irreproducible (same seed,
+cpu=1, different poses). Re-seeding on every call is kept; only the seed source changes (cf. rdpsovina).
+
+--- a/fwa_search.cpp
++++ b/fwa_search.cpp
+@@ -80,10 +80,10 @@
+     return rand()%x;
+ }
+ 
+- void GetRandomArray(int arry[],int number)
++ void GetRandomArray(int arry[],int number,rng& generator)
+ {
+     int i,k;
+-    srand((int)time(0));
++    srand((unsigned)generator()); // vinaverse: was time(0), which ignored --seed
+     for(i=0;i<number-1;i++)
+     {
+         k=rand()%(number-i)+i;
+@@ -201,7 +201,7 @@
+ 	Esort.push_back(sort_a);
+ 	}
+ 
+-	GetRandomArray(index,LENGTH);
++	GetRandomArray(index,LENGTH,generator);
+ 
+ 	for(b=0;b<num_fwa;b++)//变异烟花，随机选9个出来变异
+ 	{ 

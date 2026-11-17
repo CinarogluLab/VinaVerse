@@ -1,0 +1,22 @@
+# Local upstream dumps: unpinned, several unlicensed — never commit (CONTRIBUTING.md §7)
+/*-master/
+/*-main/
+/*.zip
+# Build outputs, binaries, run outputs
+/build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+# Benchmark data and results
+/benchmarks/data/
+/benchmarks/results/
+
+# Editor state, and score files some Vina 1.1.2-era oracles write next to the ligand on --score_only
+/.vscode/
+tests/fixtures/**/*_score.txt
+
+# Local environments and distribution outputs
+.env
+.venv/
+venv/
+dist/

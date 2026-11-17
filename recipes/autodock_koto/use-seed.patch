@@ -1,0 +1,15 @@
+vinaverse: use the --seed given on the command line. Upstream do_search() overwrote it with auto_seed() (PID x
+time) before every search, so runs were irreproducible (same --seed, cpu=1, different poses). Without --seed,
+main() still picks auto_seed() as Vina does. Same maintainer approval as the PSO seed patches (2026-10-26).
+
+--- a/main.cpp
++++ b/main.cpp
+@@ -226,7 +226,7 @@
+ 		fl avg_distance = 0;
+ 		//const model& r_ = ref.get();
+ 		for (int i = 0; i < iters_; i++) {
+-			seed = auto_seed();
++			// vinaverse: was `seed = auto_seed();` (PID x time), which overwrote --seed on every run
+ 			rng generator(static_cast<rng::result_type>(seed));
+ 			log << "Using random seed: " << seed;
+ 			log.endl();

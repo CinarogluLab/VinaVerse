@@ -1,0 +1,17 @@
+vinaverse: build fix only. GlycoTorch-Vina's my_pid.cpp includes <Windows.h> unconditionally (a Windows build of
+Vina 1.1.2); restore Vina's WIN32 guard so it builds on Linux. my_pid() is used only by auto_seed (no --seed).
+
+--- a/src/lib/my_pid.cpp
++++ b/src/lib/my_pid.cpp
+@@ -21,7 +21,11 @@
+ */
+ 
+ 
++#ifdef WIN32
+ #include <Windows.h>
++#else
++#include <unistd.h>
++#endif
+ 
+ 
+ #include "my_pid.h"

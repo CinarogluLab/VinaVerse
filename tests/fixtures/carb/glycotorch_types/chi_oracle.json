@@ -1,0 +1,83 @@
+{
+ "source": "GlycoTorchVina oracle (recipes/GlycoTorchVina) instrumented in a scratch copy to print model::eval_chi(chi_coeff, chi_cutoff) after --score_only (engines/ untouched), 2026-11-01; ligands: make.py",
+ "options": {
+  "default": [
+   1.0,
+   0.0
+  ],
+  "coeff2_cut05": [
+   2.0,
+   0.5
+  ]
+ },
+ "chi": {
+  "2SO_1_e4_D.pdbqt": {
+   "default": 5.7301625105,
+   "coeff2_cut05": 9.1757769794
+  },
+  "4c1_b1_4e_4c1.pdbqt": {
+   "default": 5.4500134243,
+   "coeff2_cut05": 8.615478807
+  },
+  "4c1_b1_e3_4c1.pdbqt": {
+   "default": 8.4410590016,
+   "coeff2_cut05": 14.5384707575
+  },
+  "D_1a_4a_L.pdbqt": {
+   "default": 9.6173914232,
+   "coeff2_cut05": 16.7154959254
+  },
+  "D_1a_4e_D.pdbqt": {
+   "default": 16.3591205707,
+   "coeff2_cut05": 30.0036419218
+  },
+  "D_a1_4_2SO.pdbqt": {
+   "default": 9.7790228496,
+   "coeff2_cut05": 17.3253037008
+  }
+ },
+ "linkages": {
+  "2SO_1_e4_D.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 2SO (a1 - 4e) 4C1",
+   "applied: SGN   2  and IDS   3  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ],
+  "4c1_b1_4e_4c1.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 4C1 (b1 - 4e) 4C1",
+   "applied: SGN   2  and IDS   3  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ],
+  "4c1_b1_e3_4c1.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 4C1 (b1 - 3e) 4C1",
+   "applied: SGN   2  and IDS   3  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ],
+  "D_1a_4a_L.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 4C1 (a1 - 4a) 4C1",
+   "applied: SGN   2  and IDS   3  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ],
+  "D_1a_4e_D.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 4C1 (a1 - 4e) 4C1",
+   "applied: SGN   2  and IDS   3  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ],
+  "D_a1_4_2SO.pdbqt": [
+   "applied: IDS   1  and SGN   2  | 4C1 (a1 - 4e) 2SO",
+   "NOT applied: SGN   2  and IDS   3  | 2SO (?1 - 4a) 1C4",
+   "applied: IDS   3  and SGN   4  | 1C4 (a1 - 4e) 4C1",
+   "applied: SGN   4  and IDS   5  | 4C1 (a1 - 4a) 1C4",
+   "applied: IDS   5  and SGN   6  | 1C4 (a1 - 4e) 4C1"
+  ]
+ }
+}

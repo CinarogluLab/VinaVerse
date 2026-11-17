@@ -1,0 +1,21 @@
+vinaverse: build fix only. FWAVina's my_pid.cpp includes <Windows.h> unconditionally (the WIN32 guard of Vina
+1.1.2 is commented out); restore the guard so it builds on Linux. my_pid() is used only by auto_seed (no --seed).
+
+--- a/my_pid.cpp
++++ b/my_pid.cpp
+@@ -20,11 +20,11 @@
+ 
+ */
+ 
+-//#ifdef WIN32
++#ifdef WIN32
+ #include <Windows.h>
+-//#else
+-//#include <unistd.h>
+-//#endif
++#else
++#include <unistd.h>
++#endif
+ 
+ #include "my_pid.h"
+ 

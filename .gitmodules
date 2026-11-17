@@ -1,0 +1,52 @@
+[submodule "engines/vina_aco"]
+	path = engines/vina_aco
+	url = https://github.com/CinarogluLab/Vina-ACO
+[submodule "engines/autodock_vina"]
+	path = engines/autodock_vina
+	url = https://github.com/ccsb-scripps/AutoDock-Vina
+[submodule "engines/vinaSH"]
+	path = engines/vinaSH
+	url = https://github.com/ssirimulla/vinaSH
+[submodule "engines/vina_xb"]
+	path = engines/vina_xb
+	url = https://github.com/sirimullalab/vinaXB
+[submodule "engines/vina_carb"]
+	path = engines/vina_carb
+	url = https://github.com/Alicecomma/VinaCarb
+[submodule "engines/GlycoTorchVina"]
+	path = engines/GlycoTorchVina
+	url = https://github.com/EricBoittier/GlycoTorch-Vina
+	ignore = dirty
+[submodule "engines/gwovina"]
+	path = engines/gwovina
+	url = https://github.com/NiBoyang/gwovina
+[submodule "engines/fwavina"]
+	path = engines/fwavina
+	url = https://github.com/eddyblue/FWAVina
+[submodule "engines/rdpsovina"]
+	path = engines/rdpsovina
+	url = https://github.com/li-jin-xing/RDPSOVina
+[submodule "engines/mpsovina"]
+	path = engines/mpsovina
+	url = https://github.com/li-jin-xing/MPSOVina
+[submodule "engines/empsovina"]
+	path = engines/empsovina
+	url = https://github.com/li-jin-xing/EMPSOVina
+[submodule "engines/mvina"]
+	path = engines/mvina
+	url = https://github.com/sontungngo/mvina
+[submodule "engines/qvina"]
+	path = engines/qvina
+	url = https://github.com/QVina/qvina
+[submodule "engines/autodock_koto"]
+	path = engines/autodock_koto
+	url = https://github.com/codezhouj/Molecular_Docking
+[submodule "engines/idock"]
+	path = engines/idock
+	url = https://github.com/gloglita/idock
+[submodule "engines/smina"]
+	path = engines/smina
+	url = https://git.code.sf.net/p/smina/code
+[submodule "engines/fireflyvina2ls"]
+	path = engines/fireflyvina2ls
+	url = https://github.com/MarcusAo/FireflyVina2LS
