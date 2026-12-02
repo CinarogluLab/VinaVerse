@@ -61,32 +61,7 @@
 #include "non_cache.h"
 #include "glycotorch.h"
 #include "vinacarb.h"
-#include "gpu_export.h"
 #include <functional>
-
-// vinaverse GPU core (separate CUDA line of work): a search run outside this library (CUDA) fills the lanes' output containers; the
-// rest of global_search (merge, refinement, scoring, output) stays vv_core's. Flat confs as gpu_reference_eval.
-struct gpu_search_request { unsigned lanes, depth, local_steps, num_saved_mins; int max_evals, seed; double min_rmsd; };
-struct gpu_lane_pose { std::vector<double> conf; double e; };
-struct gpu_search_result {
-	std::vector<std::vector<gpu_lane_pose>> lanes;
-	long long evaluations = 0;
-	unsigned num_saved_mins = 0; // container capacity the search used (QuickVina 2: 20); 0 = the request's
-	bool steps_used = true;      // false: the search has its own stopping rule (gwo), the request's depth is not reported
-	bool idock_cluster = false;  // true: one pose per lane, merged by idock's sort + clustering (idock_cluster) instead
-	double merge_min_rmsd = 2;   // min_rmsd of the lanes' merge (merge_output_containers: 2; Vina-ACO merges with --min_rmsd)
-	long long discarded_evaluations = 0; // work done ahead of the CPU's order and dropped (Vina-ACO's budget replay), not in evaluations
-};
-typedef std::function<gpu_search_result(const gpu_search_request&)> gpu_search_fn;
-// GPU post-processing (maintainer 2026-11-01: CPU or GPU, selectable): refines each pose on explicit receptor atoms and
-// returns its conf and the final-scoring terms (non_cache::eval, slope 1e6, and model::evali, cap 1000)
-struct gpu_post_pose { std::vector<double> conf; double inter, lig_intra; };
-// CHI energy (glycotorch / vina_carb) as a flat list of terms: the eval_chi branches depend only on perception, which
-// is fixed per ligand. Term: torsion a-b-c-d (model atoms, degrees), x = sign * angle, plus 360 if map and x < 0, then
-// E = Σ H exp(-(x - c)² / W) + off (kind 0) or Vina-Carb's ω_6A (1) / ω_6E (2); counted if E > cutoff; sum × coeff.
-struct gpu_chi_term { int a, b, c, d; float sign; int map, kind, n; float off, H[9], cc[9], W[9]; };
-struct gpu_chi_data { float coeff = 1, cutoff = 0; std::vector<gpu_chi_term> terms; };
-typedef std::function<std::vector<gpu_post_pose>(const std::vector<std::vector<double>>&, unsigned max_steps)> gpu_post_fn;
 #include "ad4cache.h"
 #include "quasi_newton.h"
 #include "coords.h" // add_to_output_container
@@ -225,37 +200,6 @@ public:
 	double xbsh_gradient_error();          // test hook, see xbsh_grid::gradient_error
 	double lin_f9_mbond_raw() const { return m_lin_f9 ? m_linf9_nc.raw_term(m_model) : 0; } // unweighted Mbond
 	double lin_f9_mbond_gradient_error() const { return m_linf9_nc.gradient_error(m_model); } // test hook
-	// vinaverse GPU core (separate CUDA line of work): the data a GPU search needs, and a CPU reference evaluation of a flat conf
-	// [position | quaternion w x y z | torsions] (grad: [force | torque | torsions]; coords of all movable atoms)
-	gpu_ligand_data gpu_data() const {
-		gpu_ligand_data d = m_sf_choice == SF_AD42 ? gpu_export::ligand_ad4(m_model, m_precalculated_byatom, m_ad4grid)
-		                                          : gpu_export::ligand(m_model, m_precalculated_byatom, m_grid);
-		if (m_dkoes == SFV_DKOES_SCORING) gpu_export::dkoes(d, m_model, m_dkoes_grid, m_scoring_function->dkoes_desolvation_weight());
-		if (m_xbsh) gpu_export::xbsh(d, m_model, m_xbsh_grid);
-		return d;
-	}
-	gpu_receptor_data gpu_receptor() const {
-		gpu_receptor_data r = gpu_export::receptor(m_model, m_precalculated_sf, m_grid);
-		if (m_dkoes == SFV_DKOES_SCORING) gpu_export::receptor_dkoes(r, m_model);
-		return r;
-	}
-	gpu_chi_data gpu_chi() const; // empty unless --scoring glycotorch / vina_carb
-	// (slope >= 0: on explicit receptor atoms, non_cache with that out-of-box slope, as the refinement)
-	double gpu_reference_eval(const std::vector<double>& c, std::vector<double>& grad, std::vector<double>& coords,
-	                          double v_pair, double v_grid, double slope = -1);
-	// CPU reference of the final-scoring terms of a conf: non_cache::eval (slope 1e6, cap 1000; ad4: the AD4 maps,
-	// ad4cache::eval) and model::evali (cap 1000)
-	void gpu_reference_score_terms(const std::vector<double>& c, double& inter, double& lig_intra);
-	// CPU reference: vv_core's quasi_newton (BFGS) from flat conf c (updated in place); returns the energy, counts evals
-	double gpu_reference_bfgs(std::vector<double>& c, unsigned max_steps, double v, int& evals, double slope = -1); // slope >= 0: non_cache
-	std::vector<double> gpu_reference_increment(const std::vector<double>& c, const std::vector<double>& p, double alpha) const; // conf::increment, flat conf and change
-	// the same with a QuickVina 2 history kept across calls (reset with reset = true); returns false if it skipped
-	bool gpu_reference_bfgs_qvina2(std::vector<double>& c, unsigned max_steps, double v, double& e, bool reset);
-	// --search mc on the GPU: global_search calls f instead of the CPU Monte Carlo (budget: lanes = exhaustiveness,
-	// depth = the CPU's global_steps)
-	void set_gpu_search(gpu_search_fn f) { reset_search(); m_gpu_search = f; } // any later set_search_* clears it
-	// refinement and final scoring on the GPU (vina / vinardo, rigid receptor); unset = vv_core's CPU code
-	void set_gpu_post(gpu_post_fn f) { m_gpu_post = f; }
 	double dkoes_energy(bool exact) const { return (exact ? m_dkoes_nc : m_dkoes_grid).energy(m_model); } // test hook
 	double dkoes_gradient_error(bool exact, sz* skipped) const { return (exact ? m_dkoes_nc : m_dkoes_grid).gradient_error(m_model, 1e-5, skipped); } // test hook
 	// MC steps per chain; 0 = Vina's size heuristic. Lets the MC budget be matched by realised
@@ -317,7 +261,7 @@ private:
 	idock_mc m_idock;
 	bool m_use_firefly = false;
 	firefly_search m_firefly;
-	void reset_search() { m_use_aco = m_use_gwo = m_use_qvina2 = m_use_qvinaw = m_use_pso = m_use_rdpso = m_use_mpso = m_use_fwa = m_use_koto = m_use_empso = m_use_idock = m_use_firefly = false; m_gpu_search = nullptr; }
+	void reset_search() { m_use_aco = m_use_gwo = m_use_qvina2 = m_use_qvinaw = m_use_pso = m_use_rdpso = m_use_mpso = m_use_fwa = m_use_koto = m_use_empso = m_use_idock = m_use_firefly = false; }
 	bool m_xbsh = false;
 	bool m_xbsh_halogen = true, m_xbsh_sulfur = true; // which kinds take part (set_xbsh)
 	bool m_vinardo_smina = false; // vinaverse: smina's vinardo atom typing (model::retype_vinardo_smina)
@@ -331,10 +275,6 @@ private:
 	void check_lin_f9_box(const vec& c1, const vec& c2) const;
 	glycotorch m_chi;
 	bool m_vc = false;            // vinaverse: --scoring vina_carb
-	gpu_search_fn m_gpu_search;   // vinaverse: GPU search (set_gpu_search)
-	gpu_post_fn m_gpu_post;       // vinaverse: GPU post-processing (set_gpu_post)
-	std::unique_ptr<qvina2_history> m_ref_history; // vinaverse: gpu_reference_bfgs_qvina2
-	conf flat_conf(const std::vector<double>& c) const; // [position | quaternion | torsions] -> conf (one ligand)
 	vinacarb m_vcchi;
 	chi_grid m_chi_search, m_chi_refine; // CHI (glycotorch or vina_carb) on top of search_grid_base() / refine_grid_base()
 	const chi_term* active_chi() const { return m_glyco ? static_cast<const chi_term*>(&m_chi) : m_vc ? &m_vcchi : NULL; }

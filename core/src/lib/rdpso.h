@@ -29,6 +29,7 @@ struct random_drift_pso {
 	unsigned num_particles; // --num_particles (RDPSOVina default 12; at least 3: phase 2 refines the best 3)
 	unsigned num_steps;     // Vina's MC step heuristic × ratio_steps (0.06), as RDPSOVina main.cpp
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	vec hunt_cap;
 	fl min_rmsd;

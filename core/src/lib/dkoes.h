@@ -17,7 +17,6 @@
 #include "model.h"
 
 struct dkoes_grid : public igrid {
-	friend struct gpu_export; // vinaverse GPU core: the desolvation maps
 	const igrid* base = NULL;
 	fl weight = 0;
 

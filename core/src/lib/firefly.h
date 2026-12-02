@@ -48,6 +48,7 @@ struct firefly_search {
 	double mu1, mu2, lambda;   // chaotic maps 4, 4; Levy exponent 1.5
 	unsigned num_steps;     // Vina's MC step heuristic, as FireflyVina main.cpp
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	vec hunt_cap;
 	fl min_rmsd;

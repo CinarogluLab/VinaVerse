@@ -1,0 +1,8 @@
+# Legacy toolchain for building Vina 1.1.2-era reference oracles (Boost 1.67, Eigen 3.3.9).
+# Create with: conda env create -f environment-legacy.yml
+name: vz-legacy
+channels:
+  - conda-forge
+dependencies:
+  - boost-cpp=1.67.0
+  - eigen=3.3.9

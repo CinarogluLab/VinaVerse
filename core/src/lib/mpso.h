@@ -30,6 +30,7 @@ struct multi_swarm_pso {
 	double c1, c2;          // MPSOVina defaults 1.0, 1.0
 	unsigned num_steps;     // Vina's MC step heuristic × ratio_steps (0.06), as MPSOVina main.cpp
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	vec hunt_cap;
 	fl min_rmsd;

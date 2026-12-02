@@ -14,6 +14,7 @@
 
 #include "igrid.h"
 #include "model.h"
+#include "spatial_hash.h"
 
 enum xbsh_kind { XBSH_CL = 0, XBSH_BR = 1, XBSH_I = 2, XBSH_S = 3, XBSH_NUM = 4 };
 
@@ -32,7 +33,6 @@ struct xbsh_acceptor {
 
 // Wraps an igrid (receptor cache or non_cache) and adds the XB/SH energy and its gradient.
 struct xbsh_grid : public igrid {
-	friend struct gpu_export; // vinaverse GPU core: the donor / acceptor lists
 	const igrid* base;
 	fl weights[XBSH_NUM]; // vinaSH main.cpp defaults: Cl -0.265, Br -0.32, I -0.40, S -0.32
 	// vinaverse: which donor kinds take part. All four = --scoring vina_xbsh (vinaSH's own term set); halogens
@@ -56,6 +56,7 @@ struct xbsh_grid : public igrid {
 private:
 	std::vector<xbsh_donor> lig_donors, rec_donors;
 	std::vector<xbsh_acceptor> lig_acceptors, rec_acceptors;
+	spatial_hash rec_donor_grid, rec_acceptor_grid;
 	fl pairs(const model& m, fl raw[XBSH_NUM], vecv* minus_forces) const;
 };
 

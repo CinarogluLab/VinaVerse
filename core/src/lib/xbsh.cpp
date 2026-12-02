@@ -83,24 +83,35 @@ void xbsh_grid::setup(const model& m) {
 		if (make_donor(m, a, atom_index(i, false), d) && kind_on[d.kind]) lig_donors.push_back(d);
 		if (is_acceptor(a)) { xbsh_acceptor acc = {atom_index(i, false), xs_radius(a.xs), a.el}; lig_acceptors.push_back(acc); }
 	}
+	rec_donor_grid.clear(std::sqrt(cutoff_sqr));
+	rec_acceptor_grid.clear(std::sqrt(cutoff_sqr));
 	VINA_FOR_IN(i, m.grid_atoms) {
 		const atom& a = m.grid_atoms[i];
-		if (make_donor(m, a, atom_index(i, true), d) && kind_on[d.kind]) rec_donors.push_back(d);
-		if (is_acceptor(a)) { xbsh_acceptor acc = {atom_index(i, true), xs_radius(a.xs), a.el}; rec_acceptors.push_back(acc); }
+		if (make_donor(m, a, atom_index(i, true), d) && kind_on[d.kind]) {
+			rec_donor_grid.insert(a.coords, rec_donors.size());
+			rec_donors.push_back(d);
+		}
+		if (is_acceptor(a)) {
+			xbsh_acceptor acc = {atom_index(i, true), xs_radius(a.xs), a.el};
+			rec_acceptor_grid.insert(a.coords, rec_acceptors.size());
+			rec_acceptors.push_back(acc);
+		}
 	}
 }
 
 fl xbsh_grid::pairs(const model& m, fl raw[XBSH_NUM], vecv* minus_forces) const {
 	VINA_FOR(k, XBSH_NUM) raw[k] = 0;
 	fl e = 0;
+	szv cand;
 	for (int side = 0; side < 2; ++side) { // 0: ligand donor · receptor acceptor, 1: receptor donor · ligand acceptor
-		const std::vector<xbsh_donor>& donors = side ? rec_donors : lig_donors;
-		const std::vector<xbsh_acceptor>& acceptors = side ? lig_acceptors : rec_acceptors;
-		VINA_FOR_IN(i, donors) {
-			const xbsh_donor& dn = donors[i];
-			const vec& X = m.atom_coords(dn.atom);
-			VINA_FOR_IN(j, acceptors) {
-				const xbsh_acceptor& ac = acceptors[j];
+		const sz n_outer = side ? lig_acceptors.size() : lig_donors.size();
+		for (sz oi = 0; oi < n_outer; ++oi) {
+			const vec& query_pt = side ? m.atom_coords(lig_acceptors[oi].atom) : m.atom_coords(lig_donors[oi].atom);
+			(side ? rec_donor_grid : rec_acceptor_grid).query(query_pt, cand);
+			for (sz ci = 0; ci < cand.size(); ++ci) {
+				const xbsh_donor& dn = side ? rec_donors[cand[ci]] : lig_donors[oi];
+				const xbsh_acceptor& ac = side ? lig_acceptors[oi] : rec_acceptors[cand[ci]];
+				const vec& X = m.atom_coords(dn.atom);
 				if (side && dn.kind == XBSH_S && ac.el == EL_TYPE_S) continue; // S···S: ligand S is the donor
 				const vec& A = m.atom_coords(ac.atom);
 				const vec w = X - A;

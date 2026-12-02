@@ -105,13 +105,17 @@ output_type idock_mc::operator()(model& m, const precalculate_byatom& p, const i
 	l0.rigid.orientation = qt(q[0] * q_inv, q[1] * q_inv, q[2] * q_inv, q[3] * q_inv);
 	VINA_FOR_IN(t, torsion)
 		l0.torsions[torsion[t]] = uniform_11(rng);
+	int evalcount = 0;
 	s.evaluate(c0, e_upper_bound, e0, g0);
+	++evalcount;
 	output_type r(c0, e0);
 
 	VINA_U_FOR(g, num_generations) {
+		if (max_evals > 0 && evalcount >= max_evals) break;
 		c1 = c0;
 		VINA_FOR(k, 3) c1.ligands[0].rigid.position[k] += uniform_11(rng);
 		s.evaluate(c1, e_upper_bound, e1, g1);
+		++evalcount;
 
 		VINA_FOR(i, n) VINA_FOR(j, n) h[i][j] = (i == j) ? 1 : 0;
 		while (true) {
@@ -125,6 +129,7 @@ output_type idock_mc::operator()(model& m, const precalculate_byatom& p, const i
 			sz j;
 			for (j = 0; j < 5; ++j) {
 				s.step(c1, alpha, pv, c2);
+				++evalcount;
 				if (s.evaluate(c2, e1 + 0.0001 * alpha * pg1, e2, g2) && dot(pv, g2) >= 0.9 * pg1)
 					break; // Wolfe conditions met
 				alpha *= 0.1;

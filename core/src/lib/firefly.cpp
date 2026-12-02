@@ -428,6 +428,7 @@ void firefly_search::operator()(model& m, output_container& out, const precalcul
 	double energy = 0;
 	int count = 0;
 	VINA_U_FOR(step, num_steps) {
+		if (max_evals > 0 && evalcount >= max_evals && !out.empty()) break;
 		if (increment_me)
 			++(*increment_me);
 		output_type candidate = tmp_rough;

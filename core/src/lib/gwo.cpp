@@ -138,6 +138,7 @@ void grey_wolf_optimizer::operator()(model& m, output_container& out, const prec
 	int count = 0;
 	bool first = true;
 	VINA_U_FOR(step, max_steps) {
+		if (max_evals > 0 && evalcount >= max_evals && !out.empty()) break;
 		if (increment_me)
 			++(*increment_me);
 		fl a = 2.0 * (1 - ((double) step / (double) max_steps));

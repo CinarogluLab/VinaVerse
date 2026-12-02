@@ -13,15 +13,15 @@ from vinaverse.provenance import record, sha256
 
 def binary(name: str, exe: str) -> Path:
     if name == "core" and os.environ.get("VV_CORE"):
-        p = Path(os.environ["VV_CORE"])
+        p = Path(os.environ["VV_CORE"]).resolve()
         if p.is_file():
             return p
-    path = ROOT / "build" / name / "bin" / exe
+    path = (ROOT / "build" / name / "bin" / exe).resolve()
     if path.is_file():
         return path
     found = shutil.which(exe)
     if found:
-        return Path(found)
+        return Path(found).resolve()
     hint = "`make core`" if name == "core" else f"`make oracle ENGINE={name}`"
     raise FileNotFoundError(f"{path} missing: run {hint} or place {exe} on PATH")
 

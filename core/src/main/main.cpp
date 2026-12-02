@@ -538,9 +538,8 @@ Thank you!\n";
 			if (search_method != "mc" && search_method != "qvina2" && search_method != "qvinaw") { std::cerr << "ERROR: --mc_steps applies to --search mc, qvina2 or qvinaw.\n"; exit(EXIT_FAILURE); }
 			v.set_mc_steps(unsigned(mc_steps));
 		}
-		if (vm.count("max_evals") && max_evals > 0 && search_method != "mc" && search_method != "qvina2"
-		    && search_method != "qvinaw" && search_method != "aco") {
-			std::cerr << "ERROR: --max_evals is currently supported only by --search mc, qvina2, qvinaw and aco.\n";
+		if (vm.count("max_evals") && max_evals < 0) {
+			std::cerr << "ERROR: --max_evals must be >= 0.\n";
 			exit(EXIT_FAILURE);
 		}
 		if (search_method == "aco") {
@@ -742,6 +741,18 @@ Thank you!\n";
 				v.write_poses(out_name, num_modes, energy_range);
 			}
 		} else if (vm.count("batch")) {
+			// Iter all .pdbqt files in the batch input directory before map setup (required by --ensemble)
+			if (batch_ligand_names.size() == 1 && is_directory(batch_ligand_names[0])) {
+				std::string in_dir = batch_ligand_names[0];
+				batch_ligand_names.clear();
+				for (const auto& entry : boost::filesystem::directory_iterator(in_dir)) {
+					if (entry.path().extension() == ".pdbqt") {
+						batch_ligand_names.push_back(entry.path().string());
+					}
+				}
+				std::sort(batch_ligand_names.begin(), batch_ligand_names.end());
+			}
+
 			if (sf_name.compare("vina") == 0 || sf_name.compare("vinardo") == 0) {
 				if (vm.count("maps")) {
 					v.load_maps(maps);
@@ -757,17 +768,6 @@ Thank you!\n";
 
 					if (vm.count("write_maps"))
 						v.write_maps(out_maps);
-				}
-			}
-
-			// Iter all .pdbqt files in the batch input directory
-			if (batch_ligand_names.size() == 1 && is_directory(batch_ligand_names[0])) {
-				std::string in_dir = batch_ligand_names[0];
-				batch_ligand_names.clear();
-				for (const auto& entry : boost::filesystem::directory_iterator(in_dir)) {
-					if (entry.path().extension() == ".pdbqt") {
-						batch_ligand_names.push_back(entry.path().string());
-					}
 				}
 			}
 

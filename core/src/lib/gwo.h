@@ -27,6 +27,7 @@ struct grey_wolf_optimizer {
 	static const unsigned max_steps = 100000; // GWOVina constant; the 2^count skip rule ends far earlier
 	unsigned num_wolves;  // --num_wolves (GWOVina default 12)
 	unsigned local_steps; // BFGS steps, (25 + movable atoms) / 3 as in GWOVina main.cpp
+	int max_evals = 0;    // per-task soft evaluation limit (0 = unlimited)
 	vec hunt_cap;
 	fl min_rmsd;
 	sz num_saved_mins;

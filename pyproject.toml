@@ -4,9 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vinaverse"
-version = "0.0.1"
+version = "0.1.0"
+description = "The AutoDock Vina family of molecular docking search algorithms and scoring functions in one unified engine."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+authors = [{name = "Suleyman Selim Cinaroglu"}]
 requires-python = ">=3.10"
 dependencies = ["pyyaml", "numpy"]
+
+[project.urls]
+Homepage = "https://github.com/CinarogluLab/VinaVerse"
+Repository = "https://github.com/CinarogluLab/VinaVerse"
+Issues = "https://github.com/CinarogluLab/VinaVerse/issues"
 
 [project.optional-dependencies]
 test = ["pytest"]
@@ -22,9 +31,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src", "tests"]
 testpaths = ["tests"]
-addopts = "-m 'not oracle and not gpu and not parity'"   # `pytest -m oracle` etc. overrides
+addopts = "-m 'not oracle and not parity'"   # `pytest -m oracle` / `pytest -m parity` overrides
 markers = [
     "oracle: needs a built CPU oracle binary (make oracle ENGINE=x)",
-    "gpu: needs an NVIDIA GPU",
     "parity: vv_core vs CPU-oracle parity (slow)",
 ]

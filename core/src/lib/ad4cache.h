@@ -41,7 +41,6 @@
 
 
 struct ad4cache : public igrid {
-	friend struct gpu_export; // vinaverse GPU core: the AD4 maps
 public:
     ad4cache(fl slope=1e6): m_slope(slope), m_grids(AD_TYPE_SIZE + 2) {}
 	fl eval      (const model& m, fl v) const; // needs m.coords // clean up

@@ -13,6 +13,10 @@ int main(int argc, char* argv[]) {
 	v.set_ligand_from_file(argv[2]);
 	v.compute_vina_maps(atof(argv[3]), atof(argv[4]), atof(argv[5]), atof(argv[6]), atof(argv[7]), atof(argv[8]));
 	v.score(); // builds the Mbond pair lists (prepare_lin_f9), as score_only / docking do
-	std::cout << v.lin_f9_mbond_raw() << " " << v.lin_f9_mbond_gradient_error() << "\n";
+	const double raw = v.lin_f9_mbond_raw();
+	const double err = v.lin_f9_mbond_gradient_error();
+	std::cout << raw << " " << err << "\n";
+	if (!std::isfinite(raw) || !std::isfinite(err) || err > 1e-3)
+		return 1;
 	return 0;
 }

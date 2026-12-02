@@ -30,6 +30,7 @@
 
 struct idock_mc {
 	unsigned num_generations; // idock --generations (default 100)
+	int max_evals = 0;        // per-task soft evaluation limit (0 = unlimited)
 	idock_mc() : num_generations(100) {}
 
 	// One Monte Carlo task: the best pose found from the task's seed.

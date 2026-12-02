@@ -64,13 +64,12 @@ vv_core --receptor rec.pdbqt --ligand lig.pdbqt --center_x 15.2 --center_y 53.9 
 `ad4` needs AutoGrid 4.2.7 and a **charged** receptor (prepare it with Meeko; Open Babel's `-xr -p 7.4` writes zero
 charges).
 
-Every `--search` runs with every `--scoring`. **All
-other combinations are experimental**.
+Every `--search` runs with every `--scoring`. Each port is parity-checked against its own upstream oracle (its native search × scoring pairing); **cross-combinations** (e.g. `--search gwo --scoring vinardo`) run cleanly but are experimental.
 
 ## Build
 
-Needs Linux, a C++14 compiler, CMake, Boost and Eigen (3.3.9 for `empso`, matching its oracle). Python ≥ 3.10;
-the editable install below includes the runtime dependencies (PyYAML, NumPy) and pytest.
+Needs Linux, a C++14 compiler, CMake, Boost and Eigen (3.3.9 for `empso`, matching its oracle; see `environment-legacy.yml`). Python ≥ 3.10;
+the editable install below includes the runtime dependencies (PyYAML, NumPy) and pytest. (Install from a source checkout, or set `VINAVERSE_ROOT` and `VV_CORE` if running outside the checkout.)
 
 ```bash
 git clone https://github.com/CinarogluLab/VinaVerse
@@ -114,24 +113,33 @@ is 121 passed, 2 skipped.
 ## Reproducibility
 
 - Energies in kcal/mol, distances in Å, `--size_*` in Å (not grid points).
-- Same seed and same build give identical output; `--cpu 1` is the reference setting (with more threads the chains
-  interleave non-deterministically, as upstream).
-- `--max_evals` (supported by `mc`, `qvina2`, `qvinaw` and `aco`; rejected by other search methods; a soft limit checked between MC steps) and `--mc_steps` make budget-matched comparisons possible: methods should not be compared on wall time alone. `VINA_EVAL_AUDIT=1` makes a run report its energy and gradient evaluations.
+- Same seed and same build give identical output; independent-chain searches are deterministic across `--cpu` (shared-history `qvinaw` and shared-RNG `firefly` interleave non-deterministically for `--cpu > 1`, so `--cpu 1` is the reference setting).
+- `--max_evals` (soft per-task evaluation limit supported by all search methods) and `--mc_steps` make budget-matched comparisons possible: methods should not be compared on wall time alone. `VINA_EVAL_AUDIT=1` makes a run report its energy and gradient evaluations.
 - Several oracles are patched to take `--seed` instead of seeding from the clock
   (`recipes/*/seed-from-rng.patch`); the ports reproduce that patched behaviour, as recorded in each port's header.
 
 
 
 
+## CLI & Benchmarks
+
+```bash
+vv registry check                                              # validate engines.yaml
+vv bench run --methods mc,gwo --seeds 1,2,3 --jobs 4 out.jsonl # run core vs oracle benchmark
+vv bench report out.jsonl                                      # paired success-rate report
+```
+
+Benchmarking requires RDKit (`pip install -e ".[bench]"`), and PoseBusters preparation requires Meeko + RDKit (`pip install -e ".[prep]"`).
+
 ## Licensing — read before redistributing
 
 `core/` is a modified AutoDock Vina 1.2.7 and carries Apache-2.0 (`core/LICENSE`, `core/NOTICE`).
-The upstream programs in `engines/` are submodules: their code is **not** redistributed here, only pinned
-references to it, and each keeps its own license. Those licenses are not uniform:
+The upstream programs in `engines/` are pinned git submodules (plus sha256-pinned tarballs/binaries for PSOVina, PSOVina2LS, and Lin_F9 fetched at oracle build time): their code is **not** redistributed here, and each keeps its own license. Those licenses are not uniform:
 
 - **Apache-2.0**: AutoDock Vina, QuickVina / QuickVina-W, idock, Vina-ACO, vinaXB, vinaSH, Vina-Carb,
   GlycoTorch-Vina.
 - **GPL-2.0**: smina.
+- **GPL-3.0**: Lin_F9 (prebuilt oracle binary fetched at build time; never copied into `core/`).
 - **CBBio open-source license** (University of Macau): PSOVina, PSOVina2LS, GWOVina, FireflyVina2LS. It requires
   citation and attribution, requires the license file to be retained on redistribution, and **does not permit
   commercial use**.

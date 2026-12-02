@@ -188,7 +188,6 @@ private:
 	friend struct pdbqt_initializer;
 	friend struct xbsh_grid; // vinaverse
 	friend struct linf9_grid; // vinaverse
-	friend struct gpu_export; // vinaverse
 	friend struct dkoes_grid; // vinaverse
 	friend struct glycotorch; // vinaverse
 

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout (non-recursive submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libboost-all-dev libeigen3-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install VinaVerse Python package
+        run: pip install -e ".[test]"
+
+      - name: Build vv_core
+        run: make core
+
+      - name: Validate registry
+        run: vv registry check
+
+      - name: Run C++ tests (CTest)
+        run: ctest --test-dir build/core --output-on-failure
+
+      - name: Run Python test suite
+        run: pytest -q

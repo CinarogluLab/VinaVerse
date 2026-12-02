@@ -7,7 +7,7 @@ if(POLICY CMP0167)
 endif()
 project(vinaverse_core CXX)
 
-# Vina-ACO: AutoDock Vina with an Ant Colony Optimization global search (--search aco).
+# VinaVerse core: unified AutoDock Vina engine with selectable --search and --scoring methods.
 # One-command build from the repository root: make core (outputs build/core/bin/vv_core)
 
 set(CMAKE_CXX_STANDARD 14)

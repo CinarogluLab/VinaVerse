@@ -12,7 +12,7 @@ Changes relative to AutoDock Vina 1.2.7:
   mpso.{h,cpp}, empso.{h,cpp}, fwa.{h,cpp}, koto.{h,cpp}, firefly.{h,cpp}, idock.{h,cpp}.
 - Added scoring function ports in src/lib/:
   dkoes.{h,cpp}, xbsh.{h,cpp}, linf9.{h,cpp}, chi.h, vinacarb.{h,cpp}, vinacarb_params.h,
-  glycotorch.{h,cpp}, glycotorch_params.h, and GPU data export hooks in gpu_export.{h,cpp}.
+  glycotorch.{h,cpp}, glycotorch_params.h.
 - Modified src/main/main.cpp and core Vina engine files (vina.{h,cpp}, scoring_function.h,
   potentials.h, cache.{h,cpp}, non_cache.{h,cpp}, precalculate.h, monte_carlo.cpp,
   model.{h,cpp}, bfgs.h, quasi_newton.{h,cpp}, parallel_mc.cpp) to support selectable

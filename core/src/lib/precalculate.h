@@ -120,7 +120,6 @@ public:
     };
     prv smooth; // [(e, dor)]
 private:
-    friend struct gpu_export; // vinaverse: GPU data export (gpu_export.h)
     flv fast;
     fl factor;
 };
@@ -207,7 +206,6 @@ private:
 
 struct precalculate_byatom
 {
-    friend struct gpu_export; // vinaverse: GPU data export (gpu_export.h)
 public:
     precalculate_byatom() { }
     // Vina-ACO: for XS-typed scoring functions (vina, vinardo) the pair energy depends only on the

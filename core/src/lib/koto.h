@@ -26,6 +26,7 @@
 struct koto_lshade {
 	int num_steps;      // generations (Koto default 800)
 	fl min_rmsd;
+	int max_evals = 0; // per-task soft evaluation limit (0 = unlimited)
 	sz num_saved_mins;
 	koto_lshade() : num_steps(800), min_rmsd(1.0), num_saved_mins(20) {}
 

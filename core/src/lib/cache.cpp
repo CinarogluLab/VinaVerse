@@ -20,7 +20,9 @@
 
 */
 
+#include <algorithm>
 #include <unordered_map>
+#include <boost/thread/thread.hpp>
 #include "cache.h"
 #include "model.h"
 #include "precalculate.h"
@@ -476,7 +478,7 @@ void cache::write(const std::string& out_prefix, const szv& atom_types, const st
 	} // map atom type
 } // cache::write
 
-void cache::populate(const model &m, const precalculate &p, const szv &atom_types_needed) {
+void cache::populate(const model &m, const precalculate &p, const szv &atom_types_needed, int num_threads) {
 	szv needed;
 	bool got_C_H_already = false;
 	bool got_C_P_already = false;
@@ -525,11 +527,9 @@ void cache::populate(const model &m, const precalculate &p, const szv &atom_type
 	grid_dims gd_reduced = szv_grid_dims(m_gd);
 	szv_grid ig(m, gd_reduced, cutoff_sqr);
 
-	// Vina-ACO: same arithmetic and summation order as the original loop (so the maps are
-	// bit-identical), but each neighbour cell's atoms are copied into contiguous arrays (vectorizable
-	// distance pass) and the per-(receptor type, needed type) lookup tables are resolved once.
+	// Vina-ACO / VinaVerse: same arithmetic and summation order as the original loop (so the maps are
+	// bit-identical), with contiguous per-cell atom arrays and parallel disjoint z-slabs when num_threads > 1.
 	struct cell_atoms { flv x, y, z; szv type; };
-	std::unordered_map<const szv*, cell_atoms> cells;
 	const sz n_needed = needed.size();
 	std::vector<const fl*> tables(nat * n_needed, NULL);
 	fl factor = 0;
@@ -539,51 +539,69 @@ void cache::populate(const model &m, const precalculate &p, const szv &atom_type
 			tables[t1 * n_needed + j] = el.fast_data();
 			factor = el.get_factor();
 		}
-	flv r2s;
 
-	VINA_FOR(z, g.m_data.dim2()) {
-		VINA_FOR(y, g.m_data.dim1()) {
-			VINA_FOR(x, g.m_data.dim0()) {
-				std::fill(affinities.begin(), affinities.end(), 0);
-				vec probe_coords; probe_coords = g.index_to_argument(x, y, z);
-				const szv& possibilities = ig.possibilities(probe_coords);
-				auto it = cells.find(&possibilities);
-				if(it == cells.end()) {
-					cell_atoms ca;
-					VINA_FOR_IN(possibilities_i, possibilities) {
-						const atom& a = m.grid_atoms[possibilities[possibilities_i]];
-						const sz t1 = a.get(atom_type::XS);
-						if(t1 >= nat) continue;
-						ca.x.push_back(a.coords[0]); ca.y.push_back(a.coords[1]); ca.z.push_back(a.coords[2]);
-						ca.type.push_back(t1);
+	const sz dim0 = g.m_data.dim0(), dim1 = g.m_data.dim1(), dim2 = g.m_data.dim2();
+	auto populate_slab = [&](sz z_begin, sz z_end) {
+		flv local_aff(n_needed);
+		flv r2s;
+		std::unordered_map<const szv*, cell_atoms> cells;
+		for (sz z = z_begin; z < z_end; ++z) {
+			for (sz y = 0; y < dim1; ++y) {
+				for (sz x = 0; x < dim0; ++x) {
+					std::fill(local_aff.begin(), local_aff.end(), 0);
+					vec probe_coords; probe_coords = g.index_to_argument(x, y, z);
+					const szv& possibilities = ig.possibilities(probe_coords);
+					auto it = cells.find(&possibilities);
+					if (it == cells.end()) {
+						cell_atoms ca;
+						VINA_FOR_IN(possibilities_i, possibilities) {
+							const atom& a = m.grid_atoms[possibilities[possibilities_i]];
+							const sz t1 = a.get(atom_type::XS);
+							if (t1 >= nat) continue;
+							ca.x.push_back(a.coords[0]); ca.y.push_back(a.coords[1]); ca.z.push_back(a.coords[2]);
+							ca.type.push_back(t1);
+						}
+						it = cells.emplace(&possibilities, std::move(ca)).first;
 					}
-					it = cells.emplace(&possibilities, ca).first;
-				}
-				const cell_atoms& ca = it->second;
-				const sz n = ca.x.size();
-				r2s.resize(n);
-				const fl px = probe_coords[0], py = probe_coords[1], pz = probe_coords[2];
-				const fl* ax = ca.x.data(); const fl* ay = ca.y.data(); const fl* az = ca.z.data();
-				fl* r2p = r2s.data();
-				for(sz i = 0; i < n; ++i) { // same expression as vec_distance_sqr(a.coords, probe_coords)
-					const fl dx = ax[i] - px, dy = ay[i] - py, dz = az[i] - pz;
-					r2p[i] = dx * dx + dy * dy + dz * dz;
-				}
-				for(sz i = 0; i < n; ++i) {
-					const fl r2 = r2p[i];
-					if(r2 <= cutoff_sqr) {
-						const sz bin = sz(factor * r2);
-						const fl* const* row = &tables[ca.type[i] * n_needed];
-						VINA_FOR(j, n_needed)
-							affinities[j] += row[j][bin];
+					const cell_atoms& ca = it->second;
+					const sz n = ca.x.size();
+					r2s.resize(n);
+					const fl px = probe_coords[0], py = probe_coords[1], pz = probe_coords[2];
+					const fl* ax = ca.x.data(); const fl* ay = ca.y.data(); const fl* az = ca.z.data();
+					fl* r2p = r2s.data();
+					for (sz i = 0; i < n; ++i) { // same expression as vec_distance_sqr(a.coords, probe_coords)
+						const fl dx = ax[i] - px, dy = ay[i] - py, dz = az[i] - pz;
+						r2p[i] = dx * dx + dy * dy + dz * dz;
 					}
-				}
-				VINA_FOR(j, n_needed) {
-					sz t = needed[j];
-					assert(t < nat);
-					m_grids[t].m_data(x, y, z) = affinities[j];
+					for (sz i = 0; i < n; ++i) {
+						const fl r2 = r2p[i];
+						if (r2 <= cutoff_sqr) {
+							const sz bin = sz(factor * r2);
+							const fl* const* row = &tables[ca.type[i] * n_needed];
+							VINA_FOR(j, n_needed)
+								local_aff[j] += row[j][bin];
+						}
+					}
+					VINA_FOR(j, n_needed) {
+						sz t = needed[j];
+						assert(t < nat);
+						m_grids[t].m_data(x, y, z) = local_aff[j];
+					}
 				}
 			}
 		}
+	};
+
+	const sz n_workers = (num_threads > 1 && dim2 >= 4) ? std::min(sz(num_threads), dim2) : 1;
+	if (n_workers <= 1) {
+		populate_slab(0, dim2);
+	} else {
+		boost::thread_group threads;
+		for (sz w = 0; w < n_workers; ++w) {
+			const sz z0 = (w * dim2) / n_workers;
+			const sz z1 = ((w + 1) * dim2) / n_workers;
+			threads.create_thread([&, z0, z1]() { populate_slab(z0, z1); });
+		}
+		threads.join_all();
 	}
 }

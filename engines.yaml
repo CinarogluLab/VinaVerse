@@ -21,7 +21,7 @@ methods:
   qvina-w:
     kind: search
     url: https://github.com/QVina/qvina
-    commit: f4bb3b1073a0d50bb2f1fdd14d38594f937602ee
+    commit: b6adc70b58d3b476fe654b51df7d9b3786427feb
     status: oracle
     license: Apache-2.0
     doi: [10.1038/s41598-017-15571-7]
@@ -162,3 +162,11 @@ methods:
     status: oracle
     license: Apache-2.0   # autodock_vina_1_1_2/LICENSE (Vina's file, shipped with the modified tree)
     doi: [10.1021/acs.jcim.0c00373]
+
+  lin_f9:
+    kind: scoring         # linear nine-term + mid-range Gaussians (prebuilt oracle fetched at build time)
+    url: https://github.com/cyangNYU/Lin_F9_test
+    commit: sha256:01aa01529b1bef4141eac8420762d556f669fe635b59db23c2a2143b59dd0420
+    status: oracle
+    license: GPL-3.0      # prebuilt smina.static fetched at build time; never copied into core/
+    doi: [10.1021/acs.jcim.1c00737]

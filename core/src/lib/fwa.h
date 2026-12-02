@@ -28,6 +28,7 @@ struct fireworks {
 	unsigned num_fireworks; // FWAVina --num_firework; must be 9 (54 sparks hard-coded upstream)
 	unsigned num_steps;     // Vina's MC step heuristic; the search runs num_steps / 80 generations
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	vec hunt_cap;
 	fl min_rmsd;

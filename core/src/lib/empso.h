@@ -30,6 +30,7 @@ struct multi_species_pso {
 	double c1, c2;          // 0.99, 0.99 (EMPSOVina's --w is unused upstream)
 	unsigned num_steps;     // Vina's MC step heuristic
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	fl mutation_amplitude;
 	vec hunt_cap;

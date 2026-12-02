@@ -17,9 +17,15 @@ int main(int argc, char* argv[]) {
 	v.set_ligand_from_file(argv[2]);
 	v.compute_vina_maps(atof(argv[3]), atof(argv[4]), atof(argv[5]), atof(argv[6]), atof(argv[7]), atof(argv[8]));
 	sz skip_maps = 0, skip_exact = 0;
-	std::cout << v.dkoes_gradient_error(false, &skip_maps) << " " << v.dkoes_gradient_error(true, &skip_exact) << "\n";
+	const double err_maps = v.dkoes_gradient_error(false, &skip_maps);
+	const double err_exact = v.dkoes_gradient_error(true, &skip_exact);
+	const double e_maps = v.dkoes_energy(false);
+	const double e_exact = v.dkoes_energy(true);
+	std::cout << err_maps << " " << err_exact << "\n";
 	std::cout << skip_maps << " " << skip_exact << "\n";
-	std::cout << v.dkoes_energy(false) << " " << v.dkoes_energy(true) << "\n";
+	std::cout << e_maps << " " << e_exact << "\n";
 	std::cout << rejected << "\n";
+	if (!rejected || !std::isfinite(err_maps) || !std::isfinite(err_exact) || err_maps > 1e-3 || err_exact > 1e-3)
+		return 1;
 	return 0;
 }

@@ -33,6 +33,7 @@ struct particle_swarm {
 	bool two_stage;         // PSOVina2LS: rough (1/10 steps) then full local search, Metropolis on the swarm best
 	unsigned num_steps;     // Vina's MC step heuristic, as PSOVina main.cpp
 	unsigned local_steps;   // (25 + movable atoms) / 3
+	int max_evals = 0;      // per-task soft evaluation limit (0 = unlimited)
 	fl temperature;
 	vec hunt_cap;
 	fl min_rmsd;

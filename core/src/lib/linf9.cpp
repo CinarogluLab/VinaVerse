@@ -75,6 +75,10 @@ void linf9_grid::setup(const model& m) {
 	}
 	if (rec_sa.empty()) lig_donors.clear();
 	if (lig_sa.empty()) rec_donors.clear();
+	rec_sa_grid.clear(8.0);
+	VINA_FOR_IN(i, rec_sa) rec_sa_grid.insert(m.atom_coords(rec_sa[i].atom), i);
+	rec_donor_grid.clear(8.0);
+	VINA_FOR_IN(i, rec_donors) rec_donor_grid.insert(m.atom_coords(rec_donors[i].atom), i);
 }
 
 // Lin_F9 counts AD-SA atoms as hydrogen-bond acceptors; Vina does not, and XS typing cannot express the
@@ -84,18 +88,22 @@ void linf9_grid::setup(const model& m) {
 fl linf9_grid::sa_hbond(const model& m, fl* raw, vecv* minus_forces) const {
 	const fl cutoff = 8.0;
 	fl e = 0;
+	szv cand;
 	for (int side = 0; side < 2; ++side) {
-		const std::vector<linf9_polar_atom>& sa = side ? lig_sa : rec_sa;
-		const std::vector<linf9_polar_atom>& don = side ? rec_donors : lig_donors;
-		VINA_FOR_IN(i, sa) {
-			const vec& S = m.atom_coords(sa[i].atom);
-			VINA_FOR_IN(j, don) {
-				const vec& D = m.atom_coords(don[j].atom);
+		const sz n_outer = side ? lig_sa.size() : lig_donors.size();
+		for (sz oi = 0; oi < n_outer; ++oi) {
+			const vec& query_pt = side ? m.atom_coords(lig_sa[oi].atom) : m.atom_coords(lig_donors[oi].atom);
+			(side ? rec_donor_grid : rec_sa_grid).query(query_pt, cand);
+			for (sz ci = 0; ci < cand.size(); ++ci) {
+				const linf9_polar_atom& sa_atom = side ? lig_sa[oi] : rec_sa[cand[ci]];
+				const linf9_polar_atom& don_atom = side ? rec_donors[cand[ci]] : lig_donors[oi];
+				const vec& S = m.atom_coords(sa_atom.atom);
+				const vec& D = m.atom_coords(don_atom.atom);
 				const vec w = S - D;
 				const fl r2 = sqr(w);
 				if (r2 >= cutoff * cutoff) continue;
 				const fl r = std::sqrt(r2);
-				const fl d = r - (sa[i].radius + don[j].radius);
+				const fl d = r - (sa_atom.radius + don_atom.radius);
 				const fl st = slope_step(hbond_bad, hbond_good, d);
 				if (st == 0) continue;
 				if (raw) *raw += st;
@@ -103,8 +111,8 @@ fl linf9_grid::sa_hbond(const model& m, fl* raw, vecv* minus_forces) const {
 				if (minus_forces && d > hbond_good && d < hbond_bad) {
 					const fl dE_dr = hbond_weight / (hbond_good - hbond_bad);
 					const vec dr_dS = (1 / r) * w;
-					if (!sa[i].atom.in_grid) (*minus_forces)[sa[i].atom.i] += dE_dr * dr_dS;
-					if (!don[j].atom.in_grid) (*minus_forces)[don[j].atom.i] += (-dE_dr) * dr_dS;
+					if (!sa_atom.atom.in_grid) (*minus_forces)[sa_atom.atom.i] += dE_dr * dr_dS;
+					if (!don_atom.atom.in_grid) (*minus_forces)[don_atom.atom.i] += (-dE_dr) * dr_dS;
 				}
 			}
 		}

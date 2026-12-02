@@ -416,7 +416,7 @@ void Vina::compute_vina_maps(double center_x, double center_y, double center_z, 
 
 	// Compute the Vina grids
 	cache grid(gd, slope);
-	grid.populate(m_model, m_precalculated_sf, atom_types);
+	grid.populate(m_model, m_precalculated_sf, atom_types, m_cpu);
 	check_lin_f9();
 	if (m_dkoes == SFV_DKOES_SCORING) { // vinaverse: desolvation maps (dkoes.h)
 		check_dkoes();
@@ -1036,16 +1036,16 @@ void Vina::check_lin_f9() const {
 	if (m_model.metal_in_range_of_ligand(LIN_F9_METAL_REACH))
 		throw vina_runtime_error("--scoring lin_f9: a metal is within 12 A of the ligand (or in it). Lin_F9 "
 			"rescales every metal radius and drops metals as hydrogen-bond donors, which this port does not "
-			"implement yet, so a metalloprotein would be scored with eight of its nine terms wrong "
-			"(docs/engines/lin_f9.md). Set VV_LINF9_METAL_UNVALIDATED=1 to override.");
+			"implement yet, so a metalloprotein would be scored with eight of its nine terms wrong. "
+			"Set VV_LINF9_METAL_UNVALIDATED=1 to override.");
 }
 
 void Vina::check_lin_f9_box(const vec& c1, const vec& c2) const {
 	if (!m_lin_f9 || !m_receptor_initialized) return;
 	if (std::getenv("VV_LINF9_METAL_UNVALIDATED")) return;
 	if (m_model.metal_in_range_of_box(c1, c2, LIN_F9_METAL_REACH))
-		throw vina_runtime_error("--scoring lin_f9: a metal lies within 12 A of the search box (or in the ligand); see "
-			"docs/engines/lin_f9.md. Set VV_LINF9_METAL_UNVALIDATED=1 to override.");
+		throw vina_runtime_error("--scoring lin_f9: a metal lies within 12 A of the search box (or in the ligand); "
+			"Lin_F9 metal rescaling is not implemented yet. Set VV_LINF9_METAL_UNVALIDATED=1 to override.");
 }
 
 void Vina::set_dkoes(sf_variant variant) {
@@ -1271,40 +1271,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 	sstm << "Performing docking (random seed: " << m_seed << ")";
 	doing(sstm.str(), m_verbosity, 0);
 	output_container aco_phases; // best pose of every ACO restart phase (basin-population ranking)
-	if (m_gpu_search) { // vinaverse: the lanes' containers, merged as merge_output_containers (min_rmsd 2) or the search's own merge
-		gpu_search_request rq;
-		rq.lanes = unsigned(exhaustiveness);
-		rq.depth = parallelmc.mc.global_steps;
-		rq.local_steps = parallelmc.mc.local_steps;
-		rq.num_saved_mins = unsigned(parallelmc.mc.num_saved_mins);
-		rq.max_evals = max_evals;
-		rq.seed = m_seed;
-		rq.min_rmsd = min_rmsd;
-		const gpu_search_result res = m_gpu_search(rq);
-		const sz cap = res.num_saved_mins ? res.num_saved_mins : rq.num_saved_mins; // merge_output_containers' max_size
-		std::vector<output_type> all; // idock: every lane's pose, for idock_cluster
-		for (const auto& lane : res.lanes)
-			for (const gpu_lane_pose& lp : lane) {
-				output_type t(flat_conf(lp.conf), lp.e);
-				m_model.set(t.c);
-				t.coords = m_model.get_heavy_atom_movable_coords();
-				if (res.idock_cluster) all.push_back(t);
-				else add_to_output_container(poses, t, res.merge_min_rmsd, cap);
-			}
-		if (res.idock_cluster && !all.empty()) {
-			std::vector<const output_type*> ptr;
-			for (const output_type& t : all) ptr.push_back(&t);
-			idock_cluster(ptr, poses, cap);
-		}
-		poses.sort();
-		if (m_verbosity > 0) {
-			std::cout << "\nGPU search: " << res.lanes.size() << " lanes";
-			if (res.steps_used) std::cout << " x " << rq.depth << " steps";
-			std::cout << ", " << res.evaluations << " evaluations";
-			if (res.discarded_evaluations) std::cout << " (+" << res.discarded_evaluations << " searched ahead and discarded)";
-			std::cout << "\n";
-		}
-	} else if (m_use_aco) {
+	if (m_use_aco) {
 		parallel_aco parallelaco;
 		parallelaco.aco = m_aco;
 		parallelaco.aco.max_evals = max_evals;
@@ -1330,6 +1297,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelempso.empso = m_empso;
 		parallelempso.empso.num_steps = parallelmc.mc.global_steps;   // Vina's step heuristic, as EMPSOVina main.cpp
 		parallelempso.empso.local_steps = parallelmc.mc.local_steps;
+		parallelempso.empso.max_evals = max_evals;
 		parallelempso.empso.min_rmsd = min_rmsd;
 		parallelempso.empso.num_saved_mins = n_poses;                  // EMPSOVina: num_modes
 		parallelempso.num_tasks = exhaustiveness;
@@ -1346,6 +1314,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelfirefly.firefly = m_firefly;
 		parallelfirefly.firefly.num_steps = parallelmc.mc.global_steps;   // Vina's step heuristic, as FireflyVina main.cpp
 		parallelfirefly.firefly.local_steps = parallelmc.mc.local_steps; // (25 + movable atoms) / 3
+		parallelfirefly.firefly.max_evals = max_evals;
 		parallelfirefly.num_tasks = exhaustiveness;
 		parallelfirefly.num_threads = m_cpu;
 		parallelfirefly.display_progress = (m_verbosity > 0);
@@ -1358,6 +1327,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 			throw vina_runtime_error("--search idock docks exactly one ligand into a rigid receptor");
 		parallel_idock parallelidock;
 		parallelidock.mc = m_idock;
+		parallelidock.mc.max_evals = max_evals;
 		parallelidock.num_tasks = exhaustiveness;   // idock --tasks
 		parallelidock.num_threads = m_cpu;
 		parallelidock.num_saved_mins = n_poses;     // idock --max_conformations
@@ -1374,6 +1344,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 			throw vina_runtime_error("--search koto needs TORSDOF equal to the ligand's number of torsions");
 		parallel_koto parallelkoto;
 		parallelkoto.ls = m_koto;
+		parallelkoto.ls.max_evals = max_evals;
 		parallelkoto.ls.min_rmsd = min_rmsd;
 		parallelkoto.num_tasks = exhaustiveness;
 		parallelkoto.num_threads = m_cpu;
@@ -1395,6 +1366,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelfwa.fwa = m_fwa;
 		parallelfwa.fwa.num_steps = parallelmc.mc.global_steps;   // Vina's step heuristic, as FWAVina main.cpp
 		parallelfwa.fwa.local_steps = parallelmc.mc.local_steps;
+		parallelfwa.fwa.max_evals = max_evals;
 		parallelfwa.fwa.min_rmsd = min_rmsd;
 		parallelfwa.num_tasks = exhaustiveness;
 		parallelfwa.num_threads = m_cpu;
@@ -1414,6 +1386,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelmpso.mpso = m_mpso;
 		parallelmpso.mpso.num_steps = unsigned(parallelmc.mc.global_steps * 0.06); // MPSOVina: × ratio_steps 0.06
 		parallelmpso.mpso.local_steps = parallelmc.mc.local_steps;
+		parallelmpso.mpso.max_evals = max_evals;
 		parallelmpso.mpso.min_rmsd = min_rmsd;
 		parallelmpso.num_tasks = exhaustiveness;
 		parallelmpso.display_progress = (m_verbosity > 0);
@@ -1428,6 +1401,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelrdpso.rdpso = m_rdpso;
 		parallelrdpso.rdpso.num_steps = unsigned(parallelmc.mc.global_steps * 0.06); // RDPSOVina: × ratio_steps 0.06
 		parallelrdpso.rdpso.local_steps = parallelmc.mc.local_steps;
+		parallelrdpso.rdpso.max_evals = max_evals;
 		parallelrdpso.rdpso.min_rmsd = min_rmsd;
 		parallelrdpso.num_tasks = exhaustiveness;
 		parallelrdpso.num_threads = m_cpu;
@@ -1443,6 +1417,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallelpso.pso = m_pso;
 		parallelpso.pso.num_steps = parallelmc.mc.global_steps;   // Vina's step heuristic, as PSOVina main.cpp
 		parallelpso.pso.local_steps = parallelmc.mc.local_steps; // (25 + movable atoms) / 3
+		parallelpso.pso.max_evals = max_evals;
 		parallelpso.pso.min_rmsd = min_rmsd; // num_saved_mins stays at PSOVina's 20 (not n_poses)
 		parallelpso.num_tasks = exhaustiveness;
 		parallelpso.num_threads = m_cpu;
@@ -1457,6 +1432,7 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 		parallel_gwo parallelgwo;
 		parallelgwo.gwo = m_gwo;
 		parallelgwo.gwo.local_steps = parallelmc.mc.local_steps; // (25 + movable atoms) / 3, as in GWOVina
+		parallelgwo.gwo.max_evals = max_evals;
 		parallelgwo.num_tasks = exhaustiveness;
 		parallelgwo.num_threads = m_cpu;
 		parallelgwo.display_progress = (m_verbosity > 0);
@@ -1476,56 +1452,8 @@ void Vina::global_search(const int exhaustiveness, const int n_poses, const doub
 	// Docking post-processing and rescoring
 	poses = remove_redundant(poses, min_rmsd);
 
-	const bool gpu_post = m_gpu_post && (m_sf_choice == SF_VINA || m_sf_choice == SF_VINARDO) && !m_no_refine
-	                      && m_receptor_initialized && m_model.num_flex() == 0; // dkoes_scoring, vina_xbsh: their terms on the GPU too
-	const bool gpu_post_ad4 = m_gpu_post && m_sf_choice == SF_AD42 && m_model.num_flex() == 0; // AD4: final scoring only
 	if (!poses.empty()) {
-		std::vector<std::vector<double>> confs; // the GPU post-processing's input: position, orientation, torsions
-		if (gpu_post || gpu_post_ad4)
-			for (const output_type& p : poses) {
-				const ligand_conf& lc = p.c.ligands[0];
-				std::vector<double> c = {lc.rigid.position[0], lc.rigid.position[1], lc.rigid.position[2],
-				                         lc.rigid.orientation.R_component_1(), lc.rigid.orientation.R_component_2(),
-				                         lc.rigid.orientation.R_component_3(), lc.rigid.orientation.R_component_4()};
-				c.insert(c.end(), lc.torsions.begin(), lc.torsions.end());
-				confs.push_back(c);
-			}
-		if (gpu_post_ad4) { // vinaverse: score(), AD4 branch, from the GPU's map and intramolecular energies
-			const std::vector<gpu_post_pose> res = m_gpu_post(confs, 0); // no refinement for AD4 (as the CPU path)
-			VINA_FOR_IN(i, poses) {
-				m_model.set(poses[i].c);
-				const double lig_grids = res[i].inter, lig_intra = res[i].lig_intra; // inter_pairs, flex terms 0
-				const double conf_independent = m_scoring_function->conf_independent(m_model, 0);
-				poses[i].e = lig_grids + conf_independent;
-				poses[i].inter = lig_grids;
-				poses[i].intra = lig_intra;
-				poses[i].total = lig_grids + lig_intra;
-				poses[i].conf_independent = conf_independent;
-				poses[i].unbound = lig_intra;
-			}
-		} else if (gpu_post) { // vinaverse: refinement and the energy terms on the GPU, assembled as below
-			const std::vector<gpu_post_pose> res = m_gpu_post(confs, unsigned((25 + m_model.num_movable_atoms()) / 3));
-			VINA_FOR_IN(i, poses) {
-				poses[i].c = flat_conf(res[i].conf);
-				m_model.set(poses[i].c);
-				poses[i].coords = m_model.get_heavy_atom_movable_coords();
-				poses[i].inter = res[i].inter;   // lig_grids (inter_pairs 0: one ligand, rigid receptor)
-				poses[i].intra = res[i].lig_intra; // flex_grids and intra_pairs 0
-				poses[i].e = poses[i].inter + poses[i].intra; // as the CPU's post-refinement rescoring (refine_grid().eval:
-			if (active_chi()) poses[i].e += active_chi()->energy(m_model.coords_for_glycotorch()); // CHI included there)
-			}
-			poses.sort();
-			intramolecular_energy = poses[0].intra; // eval_intramolecular of the best pose = its ligand intra term here
-			VINA_FOR_IN(i, poses) { // score(intramolecular_energy), assembled from the GPU's terms
-				m_model.set(poses[i].c);
-				const double inter = poses[i].inter, intra = poses[i].intra;
-				const double total = m_scoring_function->conf_independent(m_model, inter + intra - intramolecular_energy);
-				poses[i].e = total;
-				poses[i].total = inter + intra;
-				poses[i].conf_independent = total - (inter + intra - intramolecular_energy);
-				poses[i].unbound = intramolecular_energy;
-			}
-		} else {
+		{
 			// For the Vina scoring function, we take the intramolecular energy from the best pose
 			// the order must not change because of non-decreasing g (see paper), but we'll re-sort in case g is non strictly increasing
 			if (m_sf_choice == SF_VINA || m_sf_choice == SF_VINARDO) {
@@ -1692,142 +1620,4 @@ Vina::~Vina() {
 	int m_seed;
 	// others
 	int m_verbosity;
-}
-
-double Vina::gpu_reference_eval(const std::vector<double>& c, std::vector<double>& grad, std::vector<double>& coords,
-                                double v_pair, double v_grid, double slope) {
-	check_lin_f9();
-	prepare_lin_f9();
-	prepare_xbsh(); // vina_xbsh: the pair lists, as score() / optimize() build them
-	m_model.set(flat_conf(c));
-	change g(m_model.get_size());
-	if (slope >= 0) m_non_cache.slope = slope;
-	// through the wrapper grids, as the searches see them (CHI for glycotorch / vina_carb)
-	const igrid& sg = m_sf_choice == SF_AD42 ? static_cast<const igrid&>(m_ad4grid) : search_grid(); // the grid the searches use
-	const double e = slope >= 0 ? m_model.eval_deriv(m_precalculated_byatom, refine_grid(), vec(v_pair, v_grid, v_pair), g)
-	                            : m_model.eval_deriv(m_precalculated_byatom, sg, vec(v_pair, v_grid, v_pair), g);
-	if (slope >= 0) m_non_cache.slope = 1e6;
-	const ligand_change& lg = g.ligands[0];
-	grad.assign({lg.rigid.position[0], lg.rigid.position[1], lg.rigid.position[2],
-	             lg.rigid.orientation[0], lg.rigid.orientation[1], lg.rigid.orientation[2]});
-	grad.insert(grad.end(), lg.torsions.begin(), lg.torsions.end());
-	coords.clear();
-	for (const vec& v : m_model.coords_for_glycotorch()) { coords.push_back(v[0]); coords.push_back(v[1]); coords.push_back(v[2]); }
-	return e;
-}
-
-double Vina::gpu_reference_bfgs(std::vector<double>& c, unsigned max_steps, double v, int& evals, double slope) {
-	output_type out(flat_conf(c), 0);
-	change g(m_model.get_size());
-	quasi_newton qn;
-	qn.max_steps = max_steps;
-	evals = 0;
-	if (slope >= 0) { m_non_cache.slope = slope; qn(m_model, m_precalculated_byatom, refine_grid(), out, g, vec(v, v, v), evals); m_non_cache.slope = 1e6; }
-	else qn(m_model, m_precalculated_byatom, search_grid(), out, g, vec(v, v, v), evals);
-	const ligand_conf& r = out.c.ligands[0];
-	c.assign({r.rigid.position[0], r.rigid.position[1], r.rigid.position[2], r.rigid.orientation.R_component_1(),
-	          r.rigid.orientation.R_component_2(), r.rigid.orientation.R_component_3(), r.rigid.orientation.R_component_4()});
-	c.insert(c.end(), r.torsions.begin(), r.torsions.end());
-	return out.e;
-}
-
-std::vector<double> Vina::gpu_reference_increment(const std::vector<double>& c, const std::vector<double>& p, double alpha) const {
-	conf x = flat_conf(c);
-	change d(m_model.get_size());
-	ligand_change& lg = d.ligands.at(0);
-	if (p.size() != 6 + lg.torsions.size()) throw vina_runtime_error("GPU: flat change size");
-	lg.rigid.position = vec(p[0], p[1], p[2]);
-	lg.rigid.orientation = vec(p[3], p[4], p[5]);
-	for (sz k = 0; k < lg.torsions.size(); ++k) lg.torsions[k] = p[6 + k];
-	x.increment(d, alpha);
-	const ligand_conf& r = x.ligands[0];
-	std::vector<double> out = {r.rigid.position[0], r.rigid.position[1], r.rigid.position[2], r.rigid.orientation.R_component_1(),
-	                           r.rigid.orientation.R_component_2(), r.rigid.orientation.R_component_3(), r.rigid.orientation.R_component_4()};
-	out.insert(out.end(), r.torsions.begin(), r.torsions.end());
-	return out;
-}
-
-conf Vina::flat_conf(const std::vector<double>& c) const {
-	conf x = m_model.get_initial_conf();
-	ligand_conf& lc = x.ligands.at(0);
-	if (x.ligands.size() != 1 || c.size() != 7 + lc.torsions.size()) throw vina_runtime_error("GPU: flat conf size");
-	lc.rigid.position = vec(c[0], c[1], c[2]);
-	lc.rigid.orientation = qt(c[3], c[4], c[5], c[6]);
-	for (sz k = 0; k < lc.torsions.size(); ++k) lc.torsions[k] = c[7 + k];
-	return x;
-}
-
-void Vina::gpu_reference_score_terms(const std::vector<double>& c, double& inter, double& lig_intra) {
-	const vec authentic_v(1000, 1000, 1000);
-	m_model.set(flat_conf(c));
-	m_non_cache.slope = 1e6;
-	inter = m_sf_choice == SF_AD42 ? m_ad4grid.eval(m_model, authentic_v[1]) // score()'s lig_grids (AD4 maps)
-	                               : m_non_cache.eval(m_model, authentic_v[1]);
-	lig_intra = m_model.evali(m_precalculated_byatom, authentic_v);
-}
-
-bool Vina::gpu_reference_bfgs_qvina2(std::vector<double>& c, unsigned max_steps, double v, double& e, bool reset) {
-	if (reset || !m_ref_history) m_ref_history.reset(new qvina2_history());
-	output_type out(flat_conf(c), 0);
-	change g(m_model.get_size());
-	quasi_newton qn;
-	qn.max_steps = max_steps;
-	int evals = 0;
-	qn(m_model, m_precalculated_byatom, m_grid, out, g, vec(v, v, v), evals, m_ref_history.get());
-	const ligand_conf& r = out.c.ligands[0];
-	c.assign({r.rigid.position[0], r.rigid.position[1], r.rigid.position[2], r.rigid.orientation.R_component_1(),
-	          r.rigid.orientation.R_component_2(), r.rigid.orientation.R_component_3(), r.rigid.orientation.R_component_4()});
-	c.insert(c.end(), r.torsions.begin(), r.torsions.end());
-	e = out.e;
-	return evals > 1; // a skipped search stops after its start evaluation
-}
-
-gpu_chi_data Vina::gpu_chi() const {
-	gpu_chi_data out;
-	auto gauss = [](gpu_chi_term& t, int n, const double* H, const double* c, const double* W, int stride, double off) {
-		t.kind = 0; t.n = n; t.off = float(off);
-		for (int k = 0; k < n; ++k) { t.H[k] = float(H[k * stride]); t.cc[k] = float(c[k * stride]); t.W[k] = float(W[k * stride]); }
-	};
-	if (m_glyco) { // glycotorch::energy: φ = 0-1-2-3, ψ = 1-2-3-4, each in [0, 360), fitted 6-Gaussian functions
-		out.coeff = float(m_chi.coeff); out.cutoff = float(m_chi.cutoff);
-		for (const glyco_linkage& l : m_chi.linkages) {
-			const sz* a = l.atom;
-			for (int part = 0; part < 2; ++part) {
-				gpu_chi_term t;
-				t.a = int(m_chi.coord_index[a[part]]); t.b = int(m_chi.coord_index[a[part + 1]]);
-				t.c = int(m_chi.coord_index[a[part + 2]]); t.d = int(m_chi.coord_index[a[part + 3]]);
-				t.sign = 1; t.map = 1;
-				const double* p = glycotorch_params[l.type][part]; // LH Lc LW RH Rc RW aH ac aW bH bc bW cH cc cW dH dc dW c
-				gauss(t, 6, p, p + 1, p + 2, 3, p[18]);
-				out.terms.push_back(t);
-			}
-		}
-	} else if (m_vc) { // vinacarb::energy branches, resolved per linkage
-		out.coeff = float(m_vcchi.coeff); out.cutoff = float(m_vcchi.cutoff);
-		for (const vc_linkage& l : m_vcchi.linkages) {
-			int m[6];
-			for (int k = 0; k < 6; ++k) m[k] = int(m_vcchi.coord_index[l.atom[k]]);
-			auto fn = [&](int f, int a, int b, int c, int d, float sign, int map) {
-				gpu_chi_term t;
-				t.a = a; t.b = b; t.c = c; t.d = d; t.sign = sign; t.map = map;
-				const vc_function& v = vinacarb_functions[f];
-				gauss(t, v.n, &v.t[0].H, &v.t[0].c, &v.t[0].W, 3, v.off);
-				out.terms.push_back(t);
-			};
-			auto omega = [&](int kind) {
-				gpu_chi_term t = {};
-				t.a = m[2]; t.b = m[3]; t.c = m[4]; t.d = m[5]; t.sign = 1; t.map = 0; t.kind = kind;
-				out.terms.push_back(t);
-			};
-			if (l.ring1 != 0) fn(l.anomer == 0 ? 0 : 1, m[0], m[1], m[2], m[3], l.ring1 == 1 ? 1.f : -1.f, 0);
-			if (l.ring2 != 0) {
-				const float sg = l.ring2 == 1 ? 1.f : -1.f;
-				if (l.link == 2 || l.link == 4) fn(l.ae == 0 ? 2 : 3, m[1], m[2], m[3], m[4], sg, 1);
-				else if (l.link == 3) fn(l.ae == 0 ? 3 : 2, m[1], m[2], m[3], m[4], sg, 1);
-				else if (l.link == 6 && l.six_ae == 0) { fn(4, m[1], m[2], m[3], m[4], 1, 1); omega(1); }
-				else if (l.link == 6 && l.six_ae == 1) { fn(5, m[1], m[2], m[3], m[4], 1, 1); omega(2); }
-			}
-		}
-	}
-	return out;
 }

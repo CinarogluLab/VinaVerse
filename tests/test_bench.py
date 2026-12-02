@@ -64,6 +64,14 @@ def test_read_rows_repairs_only_a_truncated_last_line(tmp_path):
         bench.read_rows(out)
 
 
+def test_read_rows_repairs_missing_trailing_newline(tmp_path):
+    out = tmp_path / "runs.jsonl"
+    row = _row("mc", "core", "A", 1, 1.0)
+    out.write_text(row)  # valid JSON but missing trailing newline
+    assert len(bench.read_rows(out, repair=True)) == 1
+    assert out.read_text() == row + "\n"
+
+
 def test_core_runs_record_their_energy_evaluations():
     # CONTRIBUTING.md §5: report energy evaluations for every run (core's VINA_EVAL_AUDIT count, in the provenance)
     import json

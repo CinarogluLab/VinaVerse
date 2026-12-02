@@ -288,6 +288,7 @@ void koto_lshade::operator()(model& m, output_container& out, const precalculate
 	}
 	std::sort(st.now.begin(), st.now.end(), by_energy);
 	for (int gen = 0; gen < num_steps; gen++) {
+		if (max_evals > 0 && st.NFE >= max_evals && !out.empty()) break;
 		if (increment_me)
 			++(*increment_me);
 		st.mutate_cross(energy, generator, corner1, corner2, g);

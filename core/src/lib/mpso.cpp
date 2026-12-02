@@ -247,6 +247,7 @@ void run_task(const multi_swarm_pso& par, std::vector<exchange>& ex, sz num, mod
 	int count = 0;
 	const int steps = int(par.num_steps);
 	VINA_U_FOR(step, par.num_steps) {
+		if (par.max_evals > 0 && evalcount >= par.max_evals && !out.empty()) break;
 		if (!master) slave_exchange(sw, ex[num]);
 		output_type candidate = tmp_rough;
 		output_type candidate_1 = tmp;

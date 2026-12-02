@@ -8,7 +8,7 @@ from vinaverse import registry
 STATUSES = {"unverified", "pinned", "oracle"}
 
 
-def entry_problems(name: str, e: dict, method: bool) -> list[str]:
+def entry_problems(name: str, e: dict, method: bool = True) -> list[str]:
     """Rule violations of one engines.yaml entry (empty list = fine)."""
     out = [f"{name}: missing {k}" for k in ("url", "commit", "license", "doi", "status") if k not in e]
     if e.get("status") not in STATUSES:
@@ -17,16 +17,12 @@ def entry_problems(name: str, e: dict, method: bool) -> list[str]:
         out.append(f"{name}: status {e['status']} needs url, commit and license")
     if method and e.get("kind") not in {"search", "scoring", "both"}:
         out.append(f"{name}: kind {e.get('kind')!r} not in search/scoring/both")
-    if method and "gpu_route" in e and e.get("gpu_route") not in {"upstream", "port"}:
-        out.append(f"{name}: gpu_route {e.get('gpu_route')!r} not in upstream/port")
     return out
 
 
 def registry_problems(reg=None) -> list[str]:
     reg = reg or registry()
-    problems = [p for name, e in reg.get("methods", {}).items() for p in entry_problems(name, e, True)]
-    problems += [p for name, e in reg.get("gpu_engines", {}).items() for p in entry_problems(name, e, False)]
-    return problems
+    return [p for name, e in reg.get("methods", {}).items() for p in entry_problems(name, e, True)]
 
 
 def main(argv=None):
@@ -43,9 +39,7 @@ def main(argv=None):
     for p in problems:
         print(p)
     reg = registry()
-    n_gpu = len(reg.get("gpu_engines", {}))
-    gpu_note = f", {n_gpu} GPU engines" if n_gpu else ""
-    print(f"{len(reg.get('methods', {}))} methods{gpu_note}: "
+    print(f"{len(reg.get('methods', {}))} methods: "
           + ("OK" if not problems else f"{len(problems)} problem(s)"))
     return 1 if problems else 0
 

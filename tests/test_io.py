@@ -14,3 +14,12 @@ def test_read_poses_upstream_vina_output():
 def test_read_poses_empty():
     with pytest.raises(ValueError):
         read_poses("")
+
+
+def test_read_poses_rejects_truncated_and_nonfinite():
+    with pytest.raises(ValueError, match="ENDMDL"):
+        read_poses("MODEL 1\nREMARK VINA RESULT: -7.5 0.0 0.0\nATOM 1 C LIG 1 0 0 0 1 0 C\n")
+    with pytest.raises(ValueError, match="non-finite"):
+        read_poses("MODEL 1\nREMARK VINA RESULT: nan 0.0 0.0\nENDMDL\n")
+    with pytest.raises(ValueError, match="non-finite"):
+        read_poses("MODEL 1\nREMARK VINA RESULT: -inf 0.0 0.0\nENDMDL\n")

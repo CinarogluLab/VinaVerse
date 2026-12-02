@@ -21,6 +21,7 @@
 
 #include "igrid.h"
 #include "model.h"
+#include "spatial_hash.h"
 
 // Lin_F9 metal radii, SI Table S7 (A). A metal outside this list has no published radius: Vina::check_lin_f9
 // refuses such a complex rather than guessing one.
@@ -68,6 +69,7 @@ private:
 	std::vector<linf9_polar_atom> rec_polars, lig_polars;
 	// AD-SA atoms and hydrogen-bond donors, for the SA-acceptor correction
 	std::vector<linf9_polar_atom> rec_sa, lig_sa, rec_donors, lig_donors;
+	spatial_hash rec_sa_grid, rec_donor_grid;
 	fl sa_hbond(const model& m, fl* raw, vecv* minus_forces) const;
 	fl pairs(const model& m, fl* raw, vecv* minus_forces) const;
 };

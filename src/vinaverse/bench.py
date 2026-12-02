@@ -8,10 +8,11 @@
 evaluations for the core (unmodified oracles can't count theirs), provenance). Runs already
 in OUT are skipped, so an interrupted run resumes. `report` gives per method and side the top-pose success rate
 (RMSD <= 2 Å; a complex scores the fraction of its seeds that succeed) over the complexes both sides finished,
-with N and a bootstrap 95% CI over complexes (CONTRIBUTING.md §5). Search parity holds when the core rate lies in the
-oracle's CI. CPU runs: these are oracle-parity numbers for the CPU engine, not GPU results.
+with N and a bootstrap 95% CI over complexes. Search parity holds when the core rate lies in the
+oracle's CI and the paired per-complex difference CI is within tolerance.
 """
 import argparse
+import hashlib
 import importlib
 import json
 import time
@@ -64,7 +65,14 @@ def pose_rmsd(pose_pdbqt: str, complex_dir: Path) -> float:
     return rdMolAlign.CalcRMS(mol, crystal)
 
 
-def run_one(complex_dir: str, method: str, side: str, seed: int) -> dict:
+def _run_fingerprint(dataset: Path, method: str, side: str) -> str:
+    settings, oracle = METHODS[method]
+    payload = json.dumps({"dataset": str(dataset.resolve()), "method": method, "side": side,
+                          "settings": settings, "oracle": oracle}, sort_keys=True).encode()
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
+def run_one(complex_dir: str, method: str, side: str, seed: int, fingerprint: str | None = None) -> dict:
     d = Path(complex_dir)
     box = json.loads((d / "box.json").read_text())
     args = (d / "receptor.pdbqt", d / "ligand.pdbqt", box["center"], box["size"])
@@ -75,16 +83,27 @@ def run_one(complex_dir: str, method: str, side: str, seed: int) -> dict:
     else:
         poses = importlib.import_module(f"vinaverse.oracles.{oracle}").dock(*args, seed=seed)
     wall = time.perf_counter() - t0
-    return {"complex": d.name, "method": method, "side": side, "seed": seed, "energy": poses[0].energy,
-            "rmsd": pose_rmsd(poses[0].pdbqt, d), "wall_s": round(wall, 3),
-            "evaluations": poses[0].provenance.get("energy_evaluations"),  # core only: the oracles have no counter
-            "provenance": poses[0].provenance}
+    row = {"complex": d.name, "method": method, "side": side, "seed": seed, "energy": poses[0].energy,
+           "rmsd": pose_rmsd(poses[0].pdbqt, d), "wall_s": round(wall, 3),
+           "evaluations": poses[0].provenance.get("energy_evaluations"),  # core only: the oracles have no counter
+           "provenance": poses[0].provenance}
+    if fingerprint is not None:
+        row["fingerprint"] = fingerprint
+    return row
 
 
 def run(dataset: Path, methods, seeds, limit, jobs, out: Path):
     complexes = sorted(p for p in dataset.iterdir() if (p / "box.json").is_file())[:limit]
-    done = {(r["complex"], r["method"], r["side"], r["seed"]) for r in read_rows(out, repair=True)} if out.is_file() else set()
-    todo = [(str(c), m, s, k) for c in complexes for m in methods for s in ("core", "oracle") for k in seeds
+    fps = {(m, s): _run_fingerprint(dataset, m, s) for m in methods for s in ("core", "oracle")}
+    done = set()
+    if out.is_file():
+        for r in read_rows(out, repair=True):
+            key = (r["complex"], r["method"], r["side"], r["seed"])
+            expected_fp = fps.get((r["method"], r["side"]))
+            if expected_fp and "fingerprint" in r and r["fingerprint"] != expected_fp:
+                raise ValueError(f"Resume conflict for {key}: existing fingerprint {r['fingerprint']} != {expected_fp}. Use a new output file.")
+            done.add(key)
+    todo = [(str(c), m, s, k, fps[m, s]) for c in complexes for m in methods for s in ("core", "oracle") for k in seeds
             if (c.name, m, s, k) not in done]
     print(f"{len(complexes)} complexes, {len(todo)} runs to do ({len(done)} done) with {jobs} jobs", flush=True)
     max_in_flight = max(jobs * 4, 16)
@@ -105,8 +124,8 @@ def run(dataset: Path, methods, seeds, limit, jobs, out: Path):
                 try:
                     row = fut.result()
                 except Exception as e:  # a failed run is recorded, not retried silently; report counts it
-                    c, m, s, k = t
-                    row = {"complex": Path(c).name, "method": m, "side": s, "seed": k, "error": f"{type(e).__name__}: {e}"[:500]}
+                    c, m, s, k, fp = t
+                    row = {"complex": Path(c).name, "method": m, "side": s, "seed": k, "fingerprint": fp, "error": f"{type(e).__name__}: {e}"[:500]}
                 f.write(json.dumps(row) + "\n")
                 f.flush()
                 if completed % 50 == 0 or completed == len(todo):

@@ -27,7 +27,6 @@
 #include "atom.h"
 
 struct frame {
-	friend struct gpu_export; // vinaverse: GPU data export (gpu_export.h)
 	frame(const vec& origin_) : origin(origin_), orientation_q(qt_identity), orientation_m(quaternion_to_r3(qt_identity)) {}
 	vec local_to_lab(const vec& local_coords) const {
 		vec tmp;
@@ -106,7 +105,6 @@ struct axis_frame : public atom_frame {
 		c = force_torque.second * axis;
 	}
 protected:
-	friend struct gpu_export; // vinaverse: GPU data export (gpu_export.h)
 	vec axis;
 };
 
@@ -131,7 +129,6 @@ struct segment : public axis_frame {
 		++s;
 	}
 private:
-	friend struct gpu_export; // vinaverse: GPU data export (gpu_export.h)
 	vec relative_axis;
 	vec relative_origin;
 };

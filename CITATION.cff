@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use VinaVerse in your research, please cite it as below."
+title: "VinaVerse: The AutoDock Vina Family of Docking Methods in One Engine"
+type: software
+authors:
+  - family-names: Cinaroglu
+    given-names: Suleyman Selim
+repository-code: "https://github.com/CinarogluLab/VinaVerse"
+license: Apache-2.0
+version: "0.1.0"
+date-released: "2026-12-02"
+keywords:
+  - molecular docking
+  - AutoDock Vina
+  - virtual screening
+  - structural biology
+  - cheminformatics

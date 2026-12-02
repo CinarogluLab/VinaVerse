@@ -134,6 +134,7 @@ void random_drift_pso::operator()(model& m, output_container& out, const precalc
 	std::vector<int> index(num_particles, 0);
 	const int steps = int(num_steps);
 	VINA_U_FOR(step, num_steps) {
+		if (max_evals > 0 && evalcount >= max_evals && !out.empty()) break;
 		if (increment_me)
 			++(*increment_me);
 		output_type candidate = tmp_rough;
