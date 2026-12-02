@@ -127,18 +127,15 @@ fl bfgs(F& f, Conf& x, Change& g, const unsigned max_steps, const fl average_req
 	Conf x_orig(x);
 
 	Change p(g);
-
-	flv f_values; f_values.reserve(max_steps+1);
-	f_values.push_back(f0);
+	Change y(g);
 
 	VINA_U_FOR(step, max_steps) {
 		minus_mat_vec_product(h, g, p);
 		fl f1 = 0;
 		const fl alpha = line_search(f, n, x, g, f0, p, x_new, g_new, f1, evalcount);
 		if(obs) obs->line_search_done(step, alpha);
-		Change y(g_new); subtract_change(y, g, n);
+		y = g_new; subtract_change(y, g, n);
 
-		f_values.push_back(f1);
 		f0 = f1;
 		x = x_new;
 		if(obs && obs->test_new_gradient()) {

@@ -15,7 +15,7 @@ import argparse
 import importlib
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -87,18 +87,33 @@ def run(dataset: Path, methods, seeds, limit, jobs, out: Path):
     todo = [(str(c), m, s, k) for c in complexes for m in methods for s in ("core", "oracle") for k in seeds
             if (c.name, m, s, k) not in done]
     print(f"{len(complexes)} complexes, {len(todo)} runs to do ({len(done)} done) with {jobs} jobs", flush=True)
+    max_in_flight = max(jobs * 4, 16)
+    pending_iter = iter(todo)
+    completed = 0
     with ProcessPoolExecutor(jobs) as pool, out.open("a") as f:
-        futures = {pool.submit(run_one, *t): t for t in todo}
-        for i, fut in enumerate(as_completed(futures), 1):
-            try:
-                row = fut.result()
-            except Exception as e:  # a failed run is recorded, not retried silently; report counts it
-                c, m, s, k = futures[fut]
-                row = {"complex": Path(c).name, "method": m, "side": s, "seed": k, "error": f"{type(e).__name__}: {e}"[:500]}
-            f.write(json.dumps(row) + "\n")
-            f.flush()
-            if i % 50 == 0 or i == len(todo):
-                print(f"{i}/{len(todo)}", flush=True)
+        in_flight = {}
+        while len(in_flight) < max_in_flight:
+            t = next(pending_iter, None)
+            if t is None:
+                break
+            in_flight[pool.submit(run_one, *t)] = t
+        while in_flight:
+            finished, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+            for fut in finished:
+                t = in_flight.pop(fut)
+                completed += 1
+                try:
+                    row = fut.result()
+                except Exception as e:  # a failed run is recorded, not retried silently; report counts it
+                    c, m, s, k = t
+                    row = {"complex": Path(c).name, "method": m, "side": s, "seed": k, "error": f"{type(e).__name__}: {e}"[:500]}
+                f.write(json.dumps(row) + "\n")
+                f.flush()
+                if completed % 50 == 0 or completed == len(todo):
+                    print(f"{completed}/{len(todo)}", flush=True)
+                nxt = next(pending_iter, None)
+                if nxt is not None:
+                    in_flight[pool.submit(run_one, *nxt)] = nxt
 
 
 def read_rows(out: Path, repair=False) -> list[dict]:
@@ -107,12 +122,16 @@ def read_rows(out: Path, repair=False) -> list[dict]:
     text = out.read_text()
     lines = text.splitlines()
     try:
-        return [json.loads(l) for l in lines]
+        rows = [json.loads(l) for l in lines]
     except json.JSONDecodeError:
         rows = [json.loads(l) for l in lines[:-1]]
         if repair:
             out.write_text("".join(l + "\n" for l in lines[:-1]))
         return rows
+    if repair and text and not text.endswith("\n"):
+        with out.open("a") as f:
+            f.write("\n")
+    return rows
 
 
 def bootstrap_ci(values, n=10000, seed=0):
@@ -125,7 +144,7 @@ def bootstrap_ci(values, n=10000, seed=0):
 def report(out: Path):
     rows = read_rows(out)
     print(f"| method | N | core success | core 95% CI | oracle success | oracle 95% CI | core in oracle CI | "
-          f"median wall s core / oracle | failed runs |\n|---|---|---|---|---|---|---|---|---|")
+          f"paired Δ 95% CI | median wall s core / oracle | failed runs |\n|---|---|---|---|---|---|---|---|---|---|")
     for method in METHODS:
         mine = [r for r in rows if r["method"] == method]
         if not mine:
@@ -135,15 +154,17 @@ def report(out: Path):
         seeds = sorted({r["seed"] for r in mine})
         both = sorted({c for (_, c, _) in res if all((s, c, k) in res for s in ("core", "oracle") for k in seeds)})
         if not both:  # every complex has a failed or missing run: still listed, with its failure count
-            print(f"| {method} | 0 × {len(seeds)} seeds | – | – | – | – | – | – | {failed} |")
+            print(f"| {method} | 0 × {len(seeds)} seeds | – | – | – | – | – | – | – | {failed} |")
             continue
         rate = {s: [np.mean([res[s, c, k]["rmsd"] <= SUCCESS for k in seeds]) for c in both] for s in ("core", "oracle")}
         ci = {s: bootstrap_ci(rate[s]) for s in rate}
+        diff_ci = bootstrap_ci(np.asarray(rate["core"]) - np.asarray(rate["oracle"]))
         wall = {s: np.median([res[s, c, k]["wall_s"] for c in both for k in seeds]) for s in rate}
         inside = ci["oracle"][0] <= np.mean(rate["core"]) <= ci["oracle"][1]
         print(f"| {method} | {len(both)} × {len(seeds)} seeds | {np.mean(rate['core']):.3f} | "
               f"{ci['core'][0]:.3f}–{ci['core'][1]:.3f} | {np.mean(rate['oracle']):.3f} | "
               f"{ci['oracle'][0]:.3f}–{ci['oracle'][1]:.3f} | {'yes' if inside else 'NO'} | "
+              f"{diff_ci[0]:+.3f}–{diff_ci[1]:+.3f} | "
               f"{wall['core']:.1f} / {wall['oracle']:.1f} | {failed} |")
 
 

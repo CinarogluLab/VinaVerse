@@ -59,22 +59,28 @@ void normalize_angles(vec& a) { // Koto MyNormalize (its asserts are compiled ou
 	while (a[2] < 0) a[2] += 2 * pi;
 }
 
+inline double clamp_unit(double v) { return v < -1.0 ? -1.0 : (v > 1.0 ? 1.0 : v); }
+
 void quaternion_to_3angles(const output_type& x, vec& three) {
 	const qt& q = x.c.ligands[0].rigid.orientation;
-	double theta = 2 * std::acos(q.R_component_1());
+	double theta = 2 * std::acos(clamp_unit(q.R_component_1()));
 	if (theta < 0.00000001) {
 		three = vec(0, 0, 0);
 	} else {
+		const double sin_half = std::sin(theta / 2);
 		vec qv;
-		qv[0] = q.R_component_2() / std::sin(theta / 2);
-		qv[1] = q.R_component_3() / std::sin(theta / 2);
-		qv[2] = q.R_component_4() / std::sin(theta / 2);
-		fl alpha = std::acos(qv[2]);
+		qv[0] = q.R_component_2() / sin_half;
+		qv[1] = q.R_component_3() / sin_half;
+		qv[2] = q.R_component_4() / sin_half;
+		fl alpha = std::acos(clamp_unit(qv[2]));
 		fl beta = 0;
-		fl sin_beta = qv[1] / std::sin(alpha);
-		fl cos_beta = qv[0] / std::sin(alpha);
-		if (sin_beta > 0) beta = std::acos(cos_beta);
-		else if (sin_beta < 0) beta = 2 * pi - std::acos(cos_beta);
+		const fl sin_alpha = std::sin(alpha);
+		if (sin_alpha > epsilon_fl) {
+			fl sin_beta = qv[1] / sin_alpha;
+			fl cos_beta = clamp_unit(qv[0] / sin_alpha);
+			if (sin_beta > 0) beta = std::acos(cos_beta);
+			else if (sin_beta < 0) beta = 2 * pi - std::acos(cos_beta);
+		}
 		three[0] = theta;
 		three[1] = alpha;
 		three[2] = beta;
@@ -96,30 +102,32 @@ qt three_angles_to_quaternion(const vec& three) { // Koto threeangles_to_quatern
 }
 
 // Koto increment_position / increment_orientation / increment_torsions: one Adam step from gradient g
-void adam_vec(vec& V, vec& S, const vec& d, unsigned t, vec& step) {
+void adam_vec(vec& V, vec& S, const vec& d, fl b1_corr, fl b2_corr, vec& step) {
 	VINA_FOR(k, 3) {
 		V[k] = beta1 * V[k] + (1 - beta1) * d[k];
 		S[k] = beta2 * S[k] + (1 - beta2) * (d[k] * d[k]);
-		const fl Vc = V[k] / (1 - std::pow(beta1, t));
-		fl Sc = S[k] / (1 - std::pow(beta2, t));
+		const fl Vc = V[k] / b1_corr;
+		fl Sc = S[k] / b2_corr;
 		Sc = std::sqrt(Sc);
 		Sc += sigma;
 		step[k] = Vc / Sc;
 	}
 }
 void adam_step(conf& c, const change& g, vec& Vp, vec& Sp, vec& Vo, vec& So, flv& Vt, flv& St, unsigned t) {
+	const fl b1_corr = 1 - std::pow(beta1, t);
+	const fl b2_corr = 1 - std::pow(beta2, t);
 	vec step;
-	adam_vec(Vp, Sp, g.ligands[0].rigid.position, t, step);
+	adam_vec(Vp, Sp, g.ligands[0].rigid.position, b1_corr, b2_corr, step);
 	VINA_FOR(k, 3) c.ligands[0].rigid.position[k] = c.ligands[0].rigid.position[k] - lr * step[k];
-	adam_vec(Vo, So, g.ligands[0].rigid.orientation, t, step);
+	adam_vec(Vo, So, g.ligands[0].rigid.orientation, b1_corr, b2_corr, step);
 	vec rotation = -lr * step;
 	quaternion_increment(c.ligands[0].rigid.orientation, rotation);
 	const flv& d = g.ligands[0].torsions;
 	VINA_FOR_IN(i, Vt) { // Koto: Vt/St sized by degrees of freedom, as torsions_* in adam_cal.h
 		Vt[i] = beta1 * Vt[i] + (1 - beta1) * d[i];
 		St[i] = beta2 * St[i] + (1 - beta2) * (d[i] * d[i]);
-		const fl Vc = Vt[i] / (1 - std::pow(beta1, t));
-		fl Sc = St[i] / (1 - std::pow(beta2, t));
+		const fl Vc = Vt[i] / b1_corr;
+		fl Sc = St[i] / b2_corr;
 		Sc = std::sqrt(Sc);
 		Sc += sigma;
 		const fl torsion_ = lr * (Vc / Sc);

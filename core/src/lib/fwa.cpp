@@ -146,8 +146,10 @@ void fireworks::operator()(model& m, output_container& out, const precalculate_b
 			Spark.push_back(Fwa[y]);
 		for (int b = 0; b < LENGTH; b++) {
 			index[b] = b;
-			sort_type sa = {b, Spark[b].e};
-			Esort.push_back(sa);
+			if (!fix_ranking) {
+				sort_type sa = {b, Spark[b].e};
+				Esort.push_back(sa);
+			}
 		}
 		random_permutation(index, LENGTH, generator, crand);
 		for (int b = 0; b < num_fwa; b++) // mutate num_fwa random sparks (index 0 excepted, as upstream)
@@ -157,6 +159,12 @@ void fireworks::operator()(model& m, output_container& out, const precalculate_b
 				eval_only(m, p, ig, candidate, g, hunt_cap, evalcount);
 				Spark[index[b]] = candidate;
 			}
+		if (fix_ranking) {
+			Esort.clear();
+			Esort.reserve(LENGTH);
+			for (int b = 0; b < LENGTH; b++)
+				Esort.push_back({b, Spark[b].e});
+		}
 		std::sort(Esort.begin(), Esort.end());
 		for (int y = 0; y < num_fwa; y++) {
 			Fwa[y] = Spark[Esort[y].index];

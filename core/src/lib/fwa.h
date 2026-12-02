@@ -33,8 +33,9 @@ struct fireworks {
 	fl min_rmsd;
 	sz num_saved_mins;
 	fl mutation_amplitude;
+	bool fix_ranking;       // --search fwa_fixed (experimental): generation-local spark ranking after mutation
 	fireworks() : num_fireworks(9), num_steps(2500), local_steps(0), temperature(1.2), hunt_cap(10, 10, 10),
-		min_rmsd(1.0), num_saved_mins(20), mutation_amplitude(2) {}
+		min_rmsd(1.0), num_saved_mins(20), mutation_amplitude(2), fix_ranking(false) {}
 
 	void operator()(model& m, output_container& out, const precalculate_byatom& p, const igrid& ig,
 	                const vec& corner1, const vec& corner2, incrementable* increment_me, rng& generator) const;

@@ -190,7 +190,8 @@ struct qvinaw_octree::node {
 		VINA_FOR_IN(i, data)
 			children[octant(data[i].x)]->insert(data[i]);
 		children[octant(point.x)]->insert(point);
-		internal = true; // QVina-W leaves the old points in place too; they are never read again
+		std::vector<qv_point>().swap(data); // release leaf storage once split; never read again
+		internal = true;
 	}
 	void within(float cutoff2, const std::vector<double>& p, const float* bmin, const float* bmax,
 	            std::vector<const qv_point*>& results, std::vector<double>& distances) const {

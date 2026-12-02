@@ -1,128 +1,164 @@
 # vinaverse registry: single source of truth for every method.
-#
-
 
 methods:
   # --- search algorithms ----------------------------------------------------
   autodock_vina:
     kind: both
     url: https://github.com/ccsb-scripps/AutoDock-Vina
+    commit: bb64e5e26b520569a86360d69248069b5e665b3f
+    status: oracle
     license: Apache-2.0
     doi: [10.1002/jcc.21334, 10.1021/acs.jcim.1c00203]
 
   qvina:
     kind: search
     url: https://github.com/QVina/qvina
+    commit: f4bb3b1073a0d50bb2f1fdd14d38594f937602ee
+    status: oracle
     license: Apache-2.0
     doi: [10.1093/bioinformatics/btv082]
 
   qvina-w:
     kind: search
     url: https://github.com/QVina/qvina
+    commit: f4bb3b1073a0d50bb2f1fdd14d38594f937602ee
+    status: oracle
     license: Apache-2.0
     doi: [10.1038/s41598-017-15571-7]
 
   idock:
     kind: search
     url: https://github.com/gloglita/idock
+    commit: 3e9bcb6f36b4a85db76e5257ed2037d50d635a2b
+    status: oracle
     license: Apache-2.0
     doi: [10.1109/CIBCB.2012.6217214]
 
   vina_aco:
     kind: search
     url: https://github.com/CinarogluLab/Vina-ACO
+    commit: ccbb3c753357378f4ecf80f86f2040e8dcf4f4e3
+    status: oracle
     license: Apache-2.0
     doi: []               # paper in review per upstream README
 
   psovina:
     kind: search
     url: https://sourceforge.net/projects/psovina/files/psovina-1.1.tar.gz
+    commit: sha256:433f4d796f255fe9779a42089e82712acce5c84385226cb16e308058d310182c
+    status: oracle
     license: LicenseRef-CBBio   # LICENSE_PSOVINA (+ LICENSE_VINA, NOTICES_VINA) in the tarball
     doi: [10.1142/S0219720015410073]
 
   fireflyvina2ls:
     kind: search
     url: https://github.com/MarcusAo/FireflyVina2LS
+    commit: 488752fea04eb157043f2206a3f11633fb66740d
+    status: oracle
     license: LicenseRef-CBBio   # LICENSE_FIREFLYVINA2LS: non-commercial; cite CBBio papers, link cbbio.cis.umac.mo, retain the license file
-    doi: [10.1145/3405758.3405761]               
+    doi: [10.1145/3405758.3405761]
 
   psovina2ls:
     kind: search
     url: https://github.com/GiottoTai/PSOVina2LS_1.1
+    commit: sha256:aa2c53427f7691814aefbc349a061c8046c2b451a228f179b16975b11092baa8
+    status: oracle
     license: LicenseRef-CBBio   # LICENSE_PSOVINA2LS inside the tarball
     doi: [10.1109/cec.2016.7743869]
 
   rdpsovina:
     kind: search
     url: https://github.com/li-jin-xing/RDPSOVina
+    commit: 3e17948904696fbb2679d6e467b321fef2bdf1ec
+    status: oracle
     license: NONE
     doi: [10.1007/s10822-022-00455-4]
 
   mpsovina:
     kind: search
     url: https://github.com/li-jin-xing/MPSOVina
+    commit: 842b21f8d201b7108a48a507f6e229a78418a86a
+    status: oracle
     license: NONE
     doi: [10.1186/s12859-022-04711-0]
 
   empsovina:
     kind: search
     url: https://github.com/li-jin-xing/EMPSOVina
+    commit: c2af774b1cd7e2e5a36edec1304600a75911b8eb
+    status: oracle
     license: NONE
-    doi: [10.1186/s12859-022-04711-0]               
+    doi: [10.1186/s12859-022-04711-0]
 
   gwovina:
     kind: search
     url: https://github.com/NiBoyang/gwovina
+    commit: e9ef1f9722335505a28fc52341b57b6c63d2a989
+    status: oracle
     license: LicenseRef-CBBio   # LICENSE_GWOVINA
     doi: [10.1111/cbdd.13764]
 
   fwavina:
     kind: search
     url: https://github.com/eddyblue/FWAVina
+    commit: 3f960e503fbef1cb87f5cd2143916c757c6d55ca
+    status: oracle
     license: NONE
     doi: [10.1016/j.compbiolchem.2020.107363]
 
   autodock_koto:
     kind: search
-    url: https://github.com/codezhouj/Molecular_Docking   # subdir Koto/
+    url: https://github.com/codezhouj/Molecular_Docking   # subdir Koto/; patches in recipes/autodock_koto/*.patch
+    commit: b557711bdb40f25d907e2dc82f95a160fabd0194
+    status: oracle
     license: NONE
     doi: [10.1109/tevc.2022.3225632]
-      in recipes/autodock_koto/*.patch.
 
   # --- scoring functions ----------------------------------------------------
   smina:
-    kind: scoring         # dkoes_scoring, dkoes_fast, …, custom; list to confirm from `smina --help`
+    kind: scoring         # dkoes_scoring, dkoes_fast, vinardo_smina
     url: https://git.code.sf.net/p/smina/code
-    license: GPL-2.0      # LICENSE.GNU (+ LICENSE.APACHE for Vina-derived parts); never copy into core/ (§7)
+    commit: 192d6fdeac509cdee182f978313383390b527961
+    status: oracle
+    license: GPL-2.0      # LICENSE.GNU (+ LICENSE.APACHE for Vina-derived parts); never copy into core/
     doi: [10.1021/ci300604z]
 
   mvina:
     kind: scoring         # mvina_set1: re-fitted Vina weights
     url: https://github.com/sontungngo/mvina
+    commit: 26c4a357d9710ac706a7076909319055e3a41629
+    status: oracle
     license: NONE
     doi: [10.1002/jcc.26779]
 
   vina_xb:
     kind: scoring         # xbsf
     url: https://github.com/sirimullalab/vinaXB
+    commit: 35ca46a3d9609d4de4bee5a4f239ece19ff022d7
+    status: oracle
     license: Apache-2.0   # source_code/LICENSE
     doi: [10.1186/s13321-016-0139-1]
 
   vinaSH:
     kind: scoring         # sulfur
     url: https://github.com/ssirimulla/vinaSH
+    commit: dfbfc19e7a1de8fac56b90166ca5082ff0091239
+    status: oracle
     license: Apache-2.0   # source_code/LICENSE (Vina's file, shipped with the modified tree)
     doi: [10.1021/acs.jcim.6b00236]
 
   vina_carb:
     kind: scoring         # chi
     url: https://github.com/Alicecomma/VinaCarb
+    commit: baf0759bfce46cd31fff03aa73edf4ab7fd929b3
+    status: oracle
     license: Apache-2.0
     doi: [10.1021/acs.jctc.5b00834]
 
   GlycoTorchVina:
     kind: scoring         # gtv
     url: https://github.com/EricBoittier/GlycoTorch-Vina
+    commit: cc4f4868ebbf6d386940bb9417221924b49ad5f0
+    status: oracle
     license: Apache-2.0   # autodock_vina_1_1_2/LICENSE (Vina's file, shipped with the modified tree)
     doi: [10.1021/acs.jcim.0c00373]
-

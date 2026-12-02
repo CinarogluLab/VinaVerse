@@ -245,47 +245,73 @@ void read_vina_map(path &filename, std::vector<grid_dims> &gds, grid &g) {
 
 	ifile in(filename);
 
+	sz expected_pts = 0;
 	while (std::getline(in, line))
 	{
 		line_counter++;
 		if (line_counter == 4)
 		{
 			std::vector<std::string> fields = vina_split(line);
+			if (fields.size() < 2) {
+				std::cerr << "ERROR: Malformed SPACING header in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
 			spacing = std::atof(fields[1].c_str());
+			if (!std::isfinite(spacing) || spacing <= 0) {
+				std::cerr << "ERROR: Invalid SPACING in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
 		}
 		if (line_counter == 5)
 		{
 			std::vector<std::string> fields = vina_split(line);
+			if (fields.size() < 4) {
+				std::cerr << "ERROR: Malformed NELEMENTS header in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
 			VINA_FOR(i, 3) {
-				// n_voxels must be EVEN
-				// because the number of sampled points in the grid is always ODD
-				// (number of sampled points == n_voxels + 1)
-				gd[i].n_voxels = std::atoi(fields[i + 1].c_str());
-				if (gd[i].n_voxels % 2 == 1) {
-					std::cerr << "ERROR: number of voxels (NELEMENTS) must be even\n";
+				int nv = std::atoi(fields[i + 1].c_str());
+				if (nv <= 0 || nv % 2 == 1) {
+					std::cerr << "ERROR: number of voxels (NELEMENTS) must be positive and even\n";
 					exit(EXIT_FAILURE);
 				}
+				gd[i].n_voxels = sz(nv);
 			}
 		}
 		if (line_counter == 6)
 		{
 			std::vector<std::string> fields = vina_split(line);
+			if (fields.size() < 4) {
+				std::cerr << "ERROR: Malformed CENTER header in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
 			VINA_FOR(i, 3)
 			{
 				center = std::atof(fields[i + 1].c_str());
+				if (!std::isfinite(center)) {
+					std::cerr << "ERROR: Non-finite CENTER in map file " << filename << "\n";
+					exit(EXIT_FAILURE);
+				}
 				halfspan = (gd[i].n_voxels) * spacing / 2.0;
 				gd[i].begin = center - halfspan;
 				gd[i].end = center + halfspan;
-				// std::cout << center << " " << halfspan << " " << gd[i].begin << " " << gd[i].end << "\n";
 			}
 			gds.push_back(gd);
 			g.init(gd);
-
+			expected_pts = (gd[0].n_voxels + 1) * (gd[1].n_voxels + 1) * (gd[2].n_voxels + 1);
 		}
 		if (line_counter > 6)
 		{
-			// std::cout << pt_counter << " " << x << " " << y << " " << z << " " << std::atof(line.c_str()) << "\n";
-			g.m_data(x, y, z) = std::atof(line.c_str());
+			if (pt_counter >= expected_pts) {
+				std::cerr << "ERROR: Too many data points in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
+			const fl val = std::atof(line.c_str());
+			if (!std::isfinite(val)) {
+				std::cerr << "ERROR: Non-finite grid value in map file " << filename << "\n";
+				exit(EXIT_FAILURE);
+			}
+			g.m_data(x, y, z) = val;
 			y += sz(x == (gd[0].n_voxels + 1));
 			z += sz(y == (gd[1].n_voxels + 1));
 			x = x % (gd[0].n_voxels + 1);
@@ -294,6 +320,10 @@ void read_vina_map(path &filename, std::vector<grid_dims> &gds, grid &g) {
 			x++;
 		}
 	} // line loop
+	if (line_counter < 6 || pt_counter != expected_pts) {
+		std::cerr << "ERROR: Truncated map file " << filename << " (got " << pt_counter << " of " << expected_pts << " points)\n";
+		exit(EXIT_FAILURE);
+	}
 }
 
 void cache::read(const std::string &map_prefix) {
@@ -346,6 +376,17 @@ void cache::read(const std::string &map_prefix) {
 	if (!found_at_least_1_map){
 		std::cerr << "\nERROR: No *.map files with prefix \"" << map_prefix << "\"\n";
 		exit(EXIT_FAILURE) ;
+	}
+
+	for (sz i = 1; i < gds.size(); ++i) {
+		VINA_FOR(k, 3) {
+			if (gds[i][k].n_voxels != gds[0][k].n_voxels
+			    || std::abs(gds[i][k].begin - gds[0][k].begin) > 1e-4
+			    || std::abs(gds[i][k].end - gds[0][k].end) > 1e-4) {
+				std::cerr << "\nERROR: Affinity maps with prefix \"" << map_prefix << "\" have mismatched grid dimensions.\n";
+				exit(EXIT_FAILURE);
+			}
+		}
 	}
 
 	// Store in Cache object

@@ -120,12 +120,12 @@ Thank you!\n";
 		std::vector<std::string> batch_ligand_names;
 		std::string maps;
 		std::string sf_name = "vina";
-		double center_x;
-		double center_y;
-		double center_z;
-		double size_x;
-		double size_y;
-		double size_z;
+		double center_x = NAN;
+		double center_y = NAN;
+		double center_z = NAN;
+		double size_x = NAN;
+		double size_y = NAN;
+		double size_z = NAN;
 		int cpu = 0;
 		int seed = 0;
 		int exhaustiveness = 8;
@@ -145,9 +145,9 @@ Thank you!\n";
 		ant_colony aco_params;
 		std::string aco_preset = "balanced";
 		std::string aco_variant;
-		int aco_ants, aco_iterations, aco_patience, aco_restarts, aco_local_steps, aco_elite_steps, aco_elite;
-		int aco_archive, aco_consensus;
-		double aco_evap, aco_tau_ratio, aco_q, aco_xi, aco_explore, aco_budget, aco_rank_lambda;
+		int aco_ants = 0, aco_iterations = 0, aco_patience = 0, aco_restarts = 0, aco_local_steps = 0, aco_elite_steps = 0, aco_elite = 0;
+		int aco_archive = 0, aco_consensus = 0;
+		double aco_evap = 0, aco_tau_ratio = 0, aco_q = 0, aco_xi = 0, aco_explore = 0, aco_budget = 0, aco_rank_lambda = 0;
 		bool aco_halving = false;
 		bool aco_skip_ls = false;
 		bool ensemble = false;
@@ -267,7 +267,7 @@ Thank you!\n";
 		;
 		options_description aco_opts("Ant colony optimization search (optional; --search aco)");
 		aco_opts.add_options()
-			("search", value<std::string>(&search_method)->default_value("mc"), "global search algorithm: mc (Vina Monte Carlo), qvina2 (QuickVina 2: MC with search-history pruning), qvinaw (QuickVina-W: qvina2 plus a history shared by all MC chains), aco (ant colony optimization), gwo (grey wolf optimizer, GWOVina), pso (particle swarm, PSOVina), pso2ls (PSOVina2LS), rdpso (random-drift PSO, RDPSOVina), mpso (multi-swarm PSO, MPSOVina; exhaustiveness >= 2), fwa (fireworks, FWAVina), koto (L-SHADE + Adam, AutoDock Koto), empso (multi-species PSO, EMPSOVina), idock (idock MC + BFGS; exhaustiveness = tasks, default 2048), firefly (firefly algorithm, FireflyVina2LS) or firefly_fixed (experimental: FireflyVina2LS with its torsion moves reachable)")
+			("search", value<std::string>(&search_method)->default_value("mc"), "global search algorithm: mc (Vina Monte Carlo), qvina2 (QuickVina 2: MC with search-history pruning), qvinaw (QuickVina-W: qvina2 plus a history shared by all MC chains), aco (ant colony optimization), gwo (grey wolf optimizer, GWOVina), pso (particle swarm, PSOVina), pso2ls (PSOVina2LS), rdpso (random-drift PSO, RDPSOVina), mpso (multi-swarm PSO, MPSOVina; exhaustiveness >= 2), fwa (fireworks, FWAVina), fwa_fixed (experimental: FWAVina with generation-local spark ranking), koto (L-SHADE + Adam, AutoDock Koto), empso (multi-species PSO, EMPSOVina), idock (idock MC + BFGS; exhaustiveness = tasks, default 2048), firefly (firefly algorithm, FireflyVina2LS) or firefly_fixed (experimental: FireflyVina2LS with its torsion moves reachable)")
 			("num_wolves", value<int>(&num_wolves)->default_value(12), "GWO: wolves per task (--search gwo)")
 			("num_particles", value<int>(&num_particles)->default_value(8), "PSO: particles per task (--search pso, pso2ls: 8; rdpso: 12 when not given)")
 			("pso_w", value<double>(&pso_w), "PSO inertia weight (pso 0.72984, pso2ls 0.36)")
@@ -464,6 +464,28 @@ Thank you!\n";
 			}
 		}
 
+		if (!vm.count("maps")) {
+			const int box_count = int(vm.count("center_x")) + int(vm.count("center_y")) + int(vm.count("center_z"))
+			                    + int(vm.count("size_x")) + int(vm.count("size_y")) + int(vm.count("size_z"));
+			if (!autobox) {
+				if (box_count == 0 && (score_only || local_only)) {
+					autobox = true;
+				} else if (box_count != 6) {
+					std::cerr << desc_simple << "\n\nERROR: All six search box options (--center_x/y/z and --size_x/y/z) must be specified (or use --maps / --autobox).\n";
+					exit(EXIT_FAILURE);
+				} else if (!std::isfinite(center_x) || !std::isfinite(center_y) || !std::isfinite(center_z)
+				           || !std::isfinite(size_x) || !std::isfinite(size_y) || !std::isfinite(size_z)
+				           || size_x <= 0 || size_y <= 0 || size_z <= 0) {
+					std::cerr << "ERROR: Search box center/size must be finite and sizes must be > 0.\n";
+					exit(EXIT_FAILURE);
+				}
+			}
+			if (!std::isfinite(grid_spacing) || grid_spacing <= 0) {
+				std::cerr << "ERROR: --spacing must be finite and > 0.\n";
+				exit(EXIT_FAILURE);
+			}
+		}
+
 		if (verbosity > 0) {
 			std::cout << "Scoring function : " << sf_label << "\n";
 			if (vm.count("receptor"))
@@ -507,14 +529,19 @@ Thank you!\n";
 
 		if (search_method != "mc" && search_method != "qvina2" && search_method != "qvinaw" && search_method != "aco" && search_method != "gwo"
 		    && search_method != "pso" && search_method != "pso2ls" && search_method != "rdpso" && search_method != "mpso"
-		    && search_method != "fwa" && search_method != "koto" && search_method != "empso" && search_method != "idock" && search_method != "firefly" && search_method != "firefly_fixed") {
-			std::cerr << "ERROR: --search must be mc, qvina2, qvinaw, aco, gwo, pso, pso2ls, rdpso, mpso, fwa, koto, empso, idock, firefly or firefly_fixed.\n";
+		    && search_method != "fwa" && search_method != "fwa_fixed" && search_method != "koto" && search_method != "empso" && search_method != "idock" && search_method != "firefly" && search_method != "firefly_fixed") {
+			std::cerr << "ERROR: --search must be mc, qvina2, qvinaw, aco, gwo, pso, pso2ls, rdpso, mpso, fwa, fwa_fixed, koto, empso, idock, firefly or firefly_fixed.\n";
 			exit(EXIT_FAILURE);
 		}
 		if (vm.count("mc_steps")) {
 			if (mc_steps < 1) { std::cerr << "ERROR: --mc_steps must be >= 1.\n"; exit(EXIT_FAILURE); }
 			if (search_method != "mc" && search_method != "qvina2" && search_method != "qvinaw") { std::cerr << "ERROR: --mc_steps applies to --search mc, qvina2 or qvinaw.\n"; exit(EXIT_FAILURE); }
 			v.set_mc_steps(unsigned(mc_steps));
+		}
+		if (vm.count("max_evals") && max_evals > 0 && search_method != "mc" && search_method != "qvina2"
+		    && search_method != "qvinaw" && search_method != "aco") {
+			std::cerr << "ERROR: --max_evals is currently supported only by --search mc, qvina2, qvinaw and aco.\n";
+			exit(EXIT_FAILURE);
 		}
 		if (search_method == "aco") {
 			if (!ant_colony::preset(aco_preset, aco_params)) {
@@ -523,28 +550,29 @@ Thank you!\n";
 			}
 			// explicit options override the preset; negative integers are rejected before unsigned conversion
 			bool bad = false;
-			auto set_count = [&](const char* name, int value, unsigned& target, int min_value) {
+			auto set_count = [&](const char* name, unsigned& target, int min_value) {
 				if (!vm.count(name)) return;
+				const int value = vm[name].as<int>();
 				if (value < min_value) { std::cerr << "ERROR: --" << name << " must be >= " << min_value << ".\n"; bad = true; return; }
 				target = unsigned(value);
 			};
-			auto set_real = [&](const char* name, double value, fl& target) { if (vm.count(name)) target = value; };
-			set_count("aco_ants", aco_ants, aco_params.num_ants, 1);
-			set_count("aco_iterations", aco_iterations, aco_params.max_iterations, 1);
-			set_count("aco_patience", aco_patience, aco_params.patience, 1);
-			set_count("aco_restarts", aco_restarts, aco_params.max_restarts, 0);
-			set_count("aco_local_steps", aco_local_steps, aco_params.local_steps, 0);
-			set_count("aco_elite_steps", aco_elite_steps, aco_params.elite_local_steps, 0);
-			set_count("aco_elite", aco_elite, aco_params.num_elite, 1);
-			set_count("aco_archive", aco_archive, aco_params.archive_size, 2);
-			set_count("aco_consensus", aco_consensus, aco_params.consensus, 0);
-			set_real("aco_evap", aco_evap, aco_params.evaporation);
-			set_real("aco_tau_ratio", aco_tau_ratio, aco_params.tau_ratio);
-			set_real("aco_q", aco_q, aco_params.acor_q);
-			set_real("aco_xi", aco_xi, aco_params.acor_xi);
-			set_real("aco_explore", aco_explore, aco_params.acor_explore);
-			set_real("aco_budget", aco_budget, aco_params.budget_scale);
-			set_real("aco_rank_lambda", aco_rank_lambda, aco_params.rank_lambda);
+			auto set_real = [&](const char* name, fl& target) { if (vm.count(name)) target = vm[name].as<double>(); };
+			set_count("aco_ants", aco_params.num_ants, 1);
+			set_count("aco_iterations", aco_params.max_iterations, 1);
+			set_count("aco_patience", aco_params.patience, 1);
+			set_count("aco_restarts", aco_params.max_restarts, 0);
+			set_count("aco_local_steps", aco_params.local_steps, 0);
+			set_count("aco_elite_steps", aco_params.elite_local_steps, 0);
+			set_count("aco_elite", aco_params.num_elite, 1);
+			set_count("aco_archive", aco_params.archive_size, 2);
+			set_count("aco_consensus", aco_params.consensus, 0);
+			set_real("aco_evap", aco_params.evaporation);
+			set_real("aco_tau_ratio", aco_params.tau_ratio);
+			set_real("aco_q", aco_params.acor_q);
+			set_real("aco_xi", aco_params.acor_xi);
+			set_real("aco_explore", aco_params.acor_explore);
+			set_real("aco_budget", aco_params.budget_scale);
+			set_real("aco_rank_lambda", aco_params.rank_lambda);
 			if (aco_halving) aco_params.ls_halving = true;
 			if (aco_skip_ls) aco_params.skip_ls = true;
 			if (vm.count("aco_variant")) {
@@ -575,8 +603,11 @@ Thank you!\n";
 			std::cerr << "ERROR: --pso_w / --pso_c1 / --pso_c2 apply to --search pso or pso2ls.\n";
 			exit(EXIT_FAILURE);
 		}
-		if (search_method == "fwa")
-			v.set_search_fwa(fireworks()); // FWAVina: 9 fireworks
+		if (search_method == "fwa" || search_method == "fwa_fixed") {
+			fireworks fwa_params; // FWAVina: 9 fireworks
+			fwa_params.fix_ranking = (search_method == "fwa_fixed");
+			v.set_search_fwa(fwa_params);
+		}
 		if (search_method == "empso") {
 			multi_species_pso empso_params;
 			if (num_particles < 1) { std::cerr << "ERROR: --num_particles must be >= 1.\n"; exit(EXIT_FAILURE); }

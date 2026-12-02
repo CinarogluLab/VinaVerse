@@ -120,6 +120,7 @@ fl non_cache::eval_deriv(      model& m, fl v) const { // clean up
 			case XS_TYPE_G1:
 			case XS_TYPE_G2:
 			case XS_TYPE_G3:
+				m.minus_forces[i].assign(0);
 				continue;
 			case XS_TYPE_C_H_CG0:
 			case XS_TYPE_C_H_CG1:

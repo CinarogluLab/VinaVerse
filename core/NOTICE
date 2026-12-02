@@ -1,5 +1,5 @@
-Vina-ACO
-Copyright 2026 Suleyman Selim Cinaroglu 
+VinaVerse Core (vv_core)
+Copyright 2026 Suleyman Selim Cinaroglu
 
 This product is a modified version of AutoDock Vina 1.2.7
 (https://github.com/ccsb-scripps/AutoDock-Vina), licensed under the Apache License 2.0.
@@ -7,13 +7,16 @@ AutoDock Vina: Copyright (c) 2006-2010 The Scripps Research Institute; Copyright
 Vina contributors, Center for Computational Structural Biology, Scripps Research.
 
 Changes relative to AutoDock Vina 1.2.7:
-- New files: src/lib/aco.h, src/lib/aco.cpp (ant colony optimization search).
-- Modified: src/main/main.cpp (ACO, --ensemble, --mc_steps options), src/lib/vina.h, src/lib/vina.cpp,
-  src/lib/monte_carlo.cpp, src/lib/model.h, src/lib/model.cpp, src/lib/bfgs.h,
-  src/lib/quasi_newton.h, src/lib/quasi_newton.cpp, and speed changes described in docs/ALGORITHM.md.
-- Added: CMakeLists.txt, build.sh, tools/, tests/, docs/ALGORITHM.md, example/aco_docking/.
-- Removed: the Python bindings, the upstream build system and documentation sources, and the
-  precomputed AutoDock4 maps of the examples.
-
-example/aco_docking/ is derived from PDB entry 5S8I via the PoseBusters benchmark
-(Buttenschoen, Morris & Deane, Chem. Sci. 2024, 15, 3130-3139).
+- Added search algorithm ports in src/lib/:
+  aco.{h,cpp}, qvina2.{h,cpp}, gwo.{h,cpp}, pso.{h,cpp}, pso_family.h, rdpso.{h,cpp},
+  mpso.{h,cpp}, empso.{h,cpp}, fwa.{h,cpp}, koto.{h,cpp}, firefly.{h,cpp}, idock.{h,cpp}.
+- Added scoring function ports in src/lib/:
+  dkoes.{h,cpp}, xbsh.{h,cpp}, linf9.{h,cpp}, chi.h, vinacarb.{h,cpp}, vinacarb_params.h,
+  glycotorch.{h,cpp}, glycotorch_params.h, and GPU data export hooks in gpu_export.{h,cpp}.
+- Modified src/main/main.cpp and core Vina engine files (vina.{h,cpp}, scoring_function.h,
+  potentials.h, cache.{h,cpp}, non_cache.{h,cpp}, precalculate.h, monte_carlo.cpp,
+  model.{h,cpp}, bfgs.h, quasi_newton.{h,cpp}, parallel_mc.cpp) to support selectable
+  --search and --scoring methods, evaluation auditing, and reproducibility options.
+- Added CMakeLists.txt and C++ scoring verification tests in tests/.
+- Removed the upstream Python bindings, legacy build system, documentation sources, and
+  precomputed AutoDock4 example maps.

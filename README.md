@@ -36,6 +36,7 @@ vv_core --receptor rec.pdbqt --ligand lig.pdbqt --center_x 15.2 --center_y 53.9 
 | `mpso` | Multi-swarm cooperative PSO (`--exhaustiveness` ≥ 2) | MPSOVina | 
 | `empso` | Multi-species PSO | EMPSOVina | 
 | `fwa` | Fireworks algorithm | FWAVina | 
+| `fwa_fixed` | FWAVina with generation-local spark ranking (experimental) | FWAVina | 
 | `koto` | L-SHADE differential evolution + Adam | AutoDock Koto | 
 | `firefly` | Firefly algorithm | FireflyVina2LS | 
 | `firefly_fixed` | FireflyVina2LS with its torsion moves reachable | FireflyVina2LS | 
@@ -57,7 +58,7 @@ vv_core --receptor rec.pdbqt --ligand lig.pdbqt --center_x 15.2 --center_y 53.9 
 | `vina_xbsh` | + halogen bond (XBSF) and sulfur σ-hole | vinaXB + vinaSH | 
 | `vina_xb` | + the halogen-bond terms alone | vinaXB | 
 | `vinaSH` | + the sulfur σ-hole term alone | vinaSH | 
-| `lin_f9` | Lin_F9: nine linear terms, two mid-range gauss terms, a metal bond term | Lin_F9 | 
+| `lin_f9` | Lin_F9: nine linear terms, two mid-range gauss terms (metal-containing systems are currently rejected) | Lin_F9 | 
 
 
 `ad4` needs AutoGrid 4.2.7 and a **charged** receptor (prepare it with Meeko; Open Babel's `-xr -p 7.4` writes zero
@@ -115,8 +116,7 @@ is 121 passed, 2 skipped.
 - Energies in kcal/mol, distances in Å, `--size_*` in Å (not grid points).
 - Same seed and same build give identical output; `--cpu 1` is the reference setting (with more threads the chains
   interleave non-deterministically, as upstream).
-- `--max_evals` and `--mc_steps` make budget-matched comparisons possible: methods should not be compared on wall
-  time alone. `VINA_EVAL_AUDIT=1` makes a run report its energy and gradient evaluations.
+- `--max_evals` (supported by `mc`, `qvina2`, `qvinaw` and `aco`; rejected by other search methods; a soft limit checked between MC steps) and `--mc_steps` make budget-matched comparisons possible: methods should not be compared on wall time alone. `VINA_EVAL_AUDIT=1` makes a run report its energy and gradient evaluations.
 - Several oracles are patched to take `--seed` instead of seeding from the clock
   (`recipes/*/seed-from-rng.patch`); the ports reproduce that patched behaviour, as recorded in each port's header.
 

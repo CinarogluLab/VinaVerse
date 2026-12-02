@@ -98,9 +98,14 @@ parsed_atom parse_pdbqt_atom_string(const std::string& str) {
     vec coords(checked_convert_substring<fl>(str, 31, 38, "Coordinate"),
                checked_convert_substring<fl>(str, 39, 46, "Coordinate"),
                checked_convert_substring<fl>(str, 47, 54, "Coordinate"));
+    if(!std::isfinite(coords[0]) || !std::isfinite(coords[1]) || !std::isfinite(coords[2]))
+        throw pdbqt_parse_error("Atom coordinates must be finite.", str);
     fl charge = 0;
-    if(!substring_is_blank(str, 69, 76))
+    if(!substring_is_blank(str, 69, 76)) {
         charge = checked_convert_substring<fl>(str, 69, 76, "Charge");
+        if(!std::isfinite(charge))
+            throw pdbqt_parse_error("Atom charge must be finite.", str);
+    }
     std::string name = omit_whitespace(str, 78, 79);
     sz ad = string_to_ad_type(name);
     parsed_atom tmp(ad, charge, coords, number);

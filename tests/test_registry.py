@@ -11,7 +11,7 @@ def test_method(name):
     assert entry_problems(name, REG["methods"][name], method=True) == []
 
 
-@pytest.mark.parametrize("name", REG["gpu_engines"])
+@pytest.mark.parametrize("name", REG.get("gpu_engines", {}))
 def test_gpu_engine(name):
     assert entry_problems(name, REG["gpu_engines"][name], method=False) == []
 

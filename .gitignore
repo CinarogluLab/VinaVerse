@@ -15,8 +15,16 @@ __pycache__/
 /.vscode/
 tests/fixtures/**/*_score.txt
 
-# Local environments and distribution outputs
+# Local environments, agent state, alternate builds, and distribution outputs
 .env
+.env.*
+!.env.example
 .venv/
 venv/
 dist/
+/build*/
+.remember/
+.claude-flow/
+*.o
+*.a
+*.so

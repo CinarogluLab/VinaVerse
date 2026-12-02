@@ -3,9 +3,12 @@
 # NATIVE=OFF for the same reason as the oracles: results must not depend on the build machine's CPU.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-BOOST_ROOT=${BOOST_ROOT:-${CONDA_PREFIX:-}}
 extra=()
-if [ -n "$BOOST_ROOT" ]; then extra=(-DBOOST_ROOT="$BOOST_ROOT" -DBoost_NO_SYSTEM_PATHS=ON); fi
+if [ -n "${BOOST_ROOT:-}" ]; then
+    extra=(-DBOOST_ROOT="$BOOST_ROOT" -DBoost_NO_SYSTEM_PATHS=ON)
+elif [ -n "${CONDA_PREFIX:-}" ] && [ -f "$CONDA_PREFIX/include/boost/version.hpp" ]; then
+    extra=(-DBOOST_ROOT="$CONDA_PREFIX" -DBoost_NO_SYSTEM_PATHS=ON)
+fi
 if [ -n "${VV_EIGEN_DIR:-}" ]; then
     eigen=$VV_EIGEN_DIR
 else

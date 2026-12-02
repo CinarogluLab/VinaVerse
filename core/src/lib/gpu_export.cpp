@@ -245,9 +245,9 @@ gpu_receptor_data gpu_export::receptor(const model& m, const precalculate& psf, 
 	}
 	r.n_lig_types = int(lig_types.size());
 	r.n_rec_types = int(rec_types.size());
-	r.table_factor = float(psf.element(0).get_factor());
+	r.table_factor = float(psf.factor()); // not element(0): sparse tables leave unused pairs empty
 	r.cutoff_sqr = float(psf.cutoff_sqr());
-	r.table_n = int(psf.element(0).smooth.size());
+	r.table_n = int(psf.table_size());
 	std::vector<sz> lt(r.n_lig_types), rt(r.n_rec_types);
 	for (auto& kv : lig_types) lt[kv.second] = kv.first;
 	for (auto& kv : rec_types) rt[kv.second] = kv.first;

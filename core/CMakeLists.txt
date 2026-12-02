@@ -15,10 +15,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
-option(VINA_ACO_NATIVE "Compile with -march=native" ON)
-set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
-if(VINA_ACO_NATIVE)
-  add_compile_options(-march=native)
+option(VINA_ACO_NATIVE "Compile with -march=native" OFF)
+option(VV_ENABLE_LTO "Enable Link-Time Optimization (-flto)" OFF)
+if(VV_ENABLE_LTO)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT _vv_ipo_ok)
+  if(_vv_ipo_ok)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+  endif()
 endif()
 
 set(Boost_NO_WARN_NEW_VERSIONS ON)
@@ -29,6 +33,10 @@ set(VINA_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 file(GLOB VINA_LIB_SOURCES ${VINA_SRC}/lib/*.cpp)
 
 add_library(vina_aco_lib STATIC ${VINA_LIB_SOURCES})
+target_compile_options(vina_aco_lib PUBLIC
+  $<$<CONFIG:Release>:-O3>
+  $<$<BOOL:${VINA_ACO_NATIVE}>:-march=native>)
+target_compile_definitions(vina_aco_lib PUBLIC $<$<CONFIG:Release>:NDEBUG>)
 target_include_directories(vina_aco_lib PUBLIC ${VINA_SRC}/lib)
 target_include_directories(vina_aco_lib SYSTEM PUBLIC ${Boost_INCLUDE_DIRS})
 # vinaverse: Eigen for --search empso (EMPSOVina's quaternion averaging). Use the oracle's Eigen 3.3 so the float
@@ -51,11 +59,12 @@ set_target_properties(vv_core PROPERTIES
   INSTALL_RPATH "${Boost_LIBRARY_DIRS}")
 install(TARGETS vv_core RUNTIME DESTINATION bin)
 
+include(CTest)
+
 # Optional upstream ACO math test, built only if its source is present under core/tests/.
 # This release does not include that source; assertions stay on if it is supplied.
 option(VINA_ACO_TESTS "Build the ACO math test" ON)
-if(VINA_ACO_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_aco_math.cpp)
-  enable_testing()
+if(BUILD_TESTING AND VINA_ACO_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_aco_math.cpp)
   add_executable(test_aco_math tests/test_aco_math.cpp)
   target_compile_options(test_aco_math PRIVATE -UNDEBUG)
   target_link_libraries(test_aco_math PRIVATE vina_aco_lib)
@@ -64,7 +73,7 @@ if(VINA_ACO_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_aco_math.cpp
   add_test(NAME aco_math COMMAND test_aco_math)
 endif()
 
-# vinaverse: XB/SH analytic gradient vs central differences on tests/fixtures/scoring (tests/test_core.py runs it)
+# vinaverse: C++ scoring test binaries (also invoked by pytest)
 add_executable(test_xbsh tests/test_xbsh.cpp)
 target_link_libraries(test_xbsh PRIVATE vina_aco_lib)
 set_target_properties(test_xbsh PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin BUILD_RPATH "${Boost_LIBRARY_DIRS}")
@@ -77,3 +86,8 @@ set_target_properties(test_vinacarb PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_
 add_executable(test_dkoes tests/test_dkoes.cpp)
 target_link_libraries(test_dkoes PRIVATE vina_aco_lib)
 set_target_properties(test_dkoes PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin BUILD_RPATH "${Boost_LIBRARY_DIRS}")
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/1iep/receptor.pdbqt")
+  set(_vv_1iep "${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/1iep")
+  add_test(NAME dkoes COMMAND test_dkoes "${_vv_1iep}/receptor.pdbqt" "${_vv_1iep}/ligand.pdbqt" 15.190 53.903 16.917 20.0 20.0 20.0)
+  add_test(NAME linf9 COMMAND test_linf9 "${_vv_1iep}/receptor.pdbqt" "${_vv_1iep}/ligand.pdbqt" 15.190 53.903 16.917 20.0 20.0 20.0)
+endif()

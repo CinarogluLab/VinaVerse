@@ -1,6 +1,7 @@
 """Shared runner for oracles that keep Vina's command line (--receptor/--ligand/--center_x/…/--out)."""
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -11,10 +12,18 @@ from vinaverse.provenance import record, sha256
 
 
 def binary(name: str, exe: str) -> Path:
+    if name == "core" and os.environ.get("VV_CORE"):
+        p = Path(os.environ["VV_CORE"])
+        if p.is_file():
+            return p
     path = ROOT / "build" / name / "bin" / exe
-    if not path.is_file():
-        raise FileNotFoundError(f"{path} missing: run `make oracle ENGINE={name}`")
-    return path
+    if path.is_file():
+        return path
+    found = shutil.which(exe)
+    if found:
+        return Path(found)
+    hint = "`make core`" if name == "core" else f"`make oracle ENGINE={name}`"
+    raise FileNotFoundError(f"{path} missing: run {hint} or place {exe} on PATH")
 
 
 def dock(name, exe, receptor, ligand, center, size, *, seed, scoring, args=(), search=None,
@@ -46,9 +55,11 @@ def dock(name, exe, receptor, ligand, center, size, *, seed, scoring, args=(), s
             raise RuntimeError(f"{name} aborted before its result file was complete")
         poses = read_poses(text)
         audit = re.search(r"EVAL AUDIT: eval_deriv calls during the search (\d+)", proc.stderr)  # vv_core, VINA_EVAL_AUDIT=1
+        seed_m = re.search(r"random seed:\s*(-?\d+)", proc.stdout)
+        actual_seed = int(seed_m.group(1)) if (seed == 0 and seed_m) else seed
     prov = record(name, commit or registry()["methods"][name]["commit"],
                   inputs={"receptor": receptor, "ligand": ligand},
-                  binary_sha256=sha256(exe_path), scoring=scoring, seed=seed, cpu=1, search=search,
+                  binary_sha256=sha256(exe_path), scoring=scoring, seed=actual_seed, cpu=1, search=search,
                   box={"center": list(center), "size": list(size)}, device=device,
                   **({"upstream_abort": "known abort after the result was written"} if aborted else {}),
                   **({"energy_evaluations": int(audit.group(1))} if audit else {}))

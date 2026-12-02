@@ -1,4 +1,4 @@
-"""`vv` command line: `vv registry check` (engines.yaml rules, CONTRIBUTING.md §7/§10) and `vv bench run|report ...`
+"""`vv` command line: `vv registry check` (engines.yaml schema validation) and `vv bench run|report ...`
 (forwarded to vinaverse.bench)."""
 import argparse
 import sys
@@ -14,19 +14,19 @@ def entry_problems(name: str, e: dict, method: bool) -> list[str]:
     if e.get("status") not in STATUSES:
         out.append(f"{name}: status {e.get('status')!r} not in {sorted(STATUSES)}")
     elif e["status"] != "unverified" and not (e.get("url") and e.get("commit") and e.get("license")):
-        # §7: licence recorded before adding (NONE is a recorded answer: fetch at build time only)
         out.append(f"{name}: status {e['status']} needs url, commit and license")
     if method and e.get("kind") not in {"search", "scoring", "both"}:
         out.append(f"{name}: kind {e.get('kind')!r} not in search/scoring/both")
-    if method and e.get("gpu_route") not in {"upstream", "port"}:
+    if method and "gpu_route" in e and e.get("gpu_route") not in {"upstream", "port"}:
         out.append(f"{name}: gpu_route {e.get('gpu_route')!r} not in upstream/port")
     return out
 
 
 def registry_problems(reg=None) -> list[str]:
     reg = reg or registry()
-    return [p for section, method in (("methods", True), ("gpu_engines", False))
-            for name, e in reg[section].items() for p in entry_problems(name, e, method)]
+    problems = [p for name, e in reg.get("methods", {}).items() for p in entry_problems(name, e, True)]
+    problems += [p for name, e in reg.get("gpu_engines", {}).items() for p in entry_problems(name, e, False)]
+    return problems
 
 
 def main(argv=None):
@@ -43,7 +43,9 @@ def main(argv=None):
     for p in problems:
         print(p)
     reg = registry()
-    print(f"{len(reg['methods'])} methods, {len(reg['gpu_engines'])} GPU engines: "
+    n_gpu = len(reg.get("gpu_engines", {}))
+    gpu_note = f", {n_gpu} GPU engines" if n_gpu else ""
+    print(f"{len(reg.get('methods', {}))} methods{gpu_note}: "
           + ("OK" if not problems else f"{len(problems)} problem(s)"))
     return 1 if problems else 0
 

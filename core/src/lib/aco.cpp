@@ -29,14 +29,17 @@ struct trail {
 	bool periodic;
 	flv tau;
 	flv cumulative;
+	fl total_tau;
+	bool cdf_dirty;
 
-	trail(fl lo_, fl hi_, sz bins, bool periodic_) : lo(lo_), periodic(periodic_), tau(bins, 0), cumulative(bins, 0) {
+	trail(fl lo_, fl hi_, sz bins, bool periodic_) : lo(lo_), periodic(periodic_), tau(bins, 0), cumulative(bins, 0), total_tau(0), cdf_dirty(true) {
 		width = (hi_ - lo_) / bins;
 	}
 	sz size() const { return tau.size(); }
 
 	sz bin_of(fl v) const {
 		const int n = int(tau.size());
+		if (!std::isfinite(v) || !(width > 0)) return 0;
 		int b = int(std::floor((v - lo) / width));
 		if(periodic) {
 			b %= n;
@@ -47,12 +50,16 @@ struct trail {
 		return sz(b);
 	}
 	fl sample(rng& generator) {
-		fl acc = 0;
-		VINA_FOR_IN(i, tau) {
-			acc += tau[i];
-			cumulative[i] = acc;
+		if (cdf_dirty) {
+			fl acc = 0;
+			VINA_FOR_IN(i, tau) {
+				acc += tau[i];
+				cumulative[i] = acc;
+			}
+			total_tau = acc;
+			cdf_dirty = false;
 		}
-		const fl r = random_fl(0, acc, generator);
+		const fl r = random_fl(0, total_tau, generator);
 		const sz b = std::min(sz(std::lower_bound(cumulative.begin(), cumulative.end(), r) - cumulative.begin()), tau.size() - 1);
 		return lo + (b + random_fl(0, 1, generator)) * width;
 	}
@@ -67,17 +74,21 @@ struct trail {
 			else if(nb < 0 || nb >= n) continue;
 			tau[nb] += 0.5 * amount;
 		}
+		cdf_dirty = true;
 	}
 	void evaporate(fl rho) {
 		VINA_FOR_IN(i, tau)
 			tau[i] *= (1 - rho);
+		cdf_dirty = true;
 	}
 	void clamp(fl tmin, fl tmax) {
 		VINA_FOR_IN(i, tau)
 			tau[i] = std::max(tmin, std::min(tmax, tau[i]));
+		cdf_dirty = true;
 	}
 	void reset(fl value) {
 		std::fill(tau.begin(), tau.end(), value);
+		cdf_dirty = true;
 	}
 };
 

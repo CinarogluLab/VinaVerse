@@ -346,6 +346,12 @@ void Vina::compute_vina_maps(double center_x, double center_y, double center_z, 
 	} else if (!m_receptor_initialized) {
 		// m_model
 		throw vina_runtime_error("Cannot compute Vina or Vinardo affinity maps. The (rigid) receptor was not initialized.");
+	} else if (!std::isfinite(center_x) || !std::isfinite(center_y) || !std::isfinite(center_z)
+	           || !std::isfinite(size_x) || !std::isfinite(size_y) || !std::isfinite(size_z)
+	           || !std::isfinite(granularity)) {
+		throw vina_runtime_error("Grid box center, dimensions, and spacing must be finite numbers.");
+	} else if (granularity <= 0) {
+		throw vina_runtime_error("Grid spacing must be greater than 0 Angstrom.");
 	} else if (size_x <= 0 || size_y <= 0 || size_z <= 0) {
 		throw vina_runtime_error("Grid box dimensions must be greater than 0 Angstrom");
 	} else if (size_x * size_y * size_z > 27e3) {
@@ -372,13 +378,21 @@ void Vina::compute_vina_maps(double center_x, double center_y, double center_z, 
 		atom_types = m_scoring_function->get_atom_types();
 
 	// Grid dimensions
+	double total_pts = 1.0;
 	VINA_FOR_IN(i, gd) {
-		gd[i].n_voxels = sz(std::ceil(span[i] / granularity));
+		const double nv = std::ceil(span[i] / granularity);
+		if (!std::isfinite(nv) || nv < 1.0 || nv > 1e5)
+			throw vina_runtime_error("Grid box voxel count out of valid range.");
+		gd[i].n_voxels = sz(nv);
 
 		// If odd n_voxels increment by 1
 		if (force_even_voxels && (gd[i].n_voxels % 2 == 1))
 			// because sample points (npts) == n_voxels + 1
 			gd[i].n_voxels += 1;
+
+		total_pts *= double(gd[i].n_voxels + 1);
+		if (total_pts > 2e8)
+			throw vina_runtime_error("Grid box has too many voxels (> 2e8 points).");
 
 		fl real_span = granularity * gd[i].n_voxels;
 		gd[i].begin = center[i] - real_span / 2;
@@ -393,9 +407,7 @@ void Vina::compute_vina_maps(double center_x, double center_y, double center_z, 
 		if (t == XS_TYPE_C_H_CG0 || t == XS_TYPE_C_H_CG1 || t == XS_TYPE_C_H_CG2 || t == XS_TYPE_C_H_CG3) sf_types.push_back(XS_TYPE_C_H);
 		if (t == XS_TYPE_C_P_CG0 || t == XS_TYPE_C_P_CG1 || t == XS_TYPE_C_P_CG2 || t == XS_TYPE_C_P_CG3) sf_types.push_back(XS_TYPE_C_P);
 	}
-	precalculate precalculated_sf(*m_scoring_function, max_fl, 32, m_ligand_initialized ? &sf_types : NULL);
-	// Store it now in Vina object because of non_cache
-	m_precalculated_sf = precalculated_sf;
+	m_precalculated_sf = precalculate(*m_scoring_function, max_fl, 32, m_ligand_initialized ? &sf_types : NULL);
 
 	if (m_sf_choice == SF_VINA)
 		doing("Computing Vina grid", m_verbosity, 0);
@@ -404,7 +416,7 @@ void Vina::compute_vina_maps(double center_x, double center_y, double center_z, 
 
 	// Compute the Vina grids
 	cache grid(gd, slope);
-	grid.populate(m_model, precalculated_sf, atom_types);
+	grid.populate(m_model, m_precalculated_sf, atom_types);
 	check_lin_f9();
 	if (m_dkoes == SFV_DKOES_SCORING) { // vinaverse: desolvation maps (dkoes.h)
 		check_dkoes();

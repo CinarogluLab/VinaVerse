@@ -33,6 +33,7 @@ struct model;
 struct precalculate_element
 {
 public:
+    precalculate_element() : factor(32) { }
     precalculate_element(sz n, fl factor_) : fast(n, 0), smooth(n, pr(0, 0)), factor(factor_) { }
     const fl* fast_data() const { return fast.data(); }
     fl get_factor() const { return factor; }
@@ -137,24 +138,25 @@ public:
         m_max_cutoff_sqr = sqr(sf.get_max_cutoff());
         m_n = sz(m_factor * m_max_cutoff_sqr) + 3; // sz(factor * r^2) + 1 <= sz(factor * max_cutoff_sqr) + 2 <= n-1 < n  // see assert below
         //std::cout << "-- DEBUG -- sf.cutoff^2 in precalculate = " << m_max_cutoff_sqr << "\n";
-        triangular_matrix<precalculate_element> data(num_atom_types(sf.get_atom_typing()), precalculate_element(m_n, m_factor));
+        m_data = triangular_matrix<precalculate_element>(num_atom_types(sf.get_atom_typing()), precalculate_element());
 
         VINA_CHECK(m_factor > epsilon_fl);
         VINA_CHECK(sz(m_max_cutoff_sqr * m_factor) + 1 < m_n); // max_cutoff_sqr * factor is the largest float we may end up converting into sz, then 1 can be added to the result
         VINA_CHECK(m_max_cutoff_sqr * m_factor + 1 < m_n);
 
         flv rs = calculate_rs();
-        std::vector<bool> wanted(data.dim(), only_types == NULL);
+        std::vector<bool> wanted(m_data.dim(), only_types == NULL);
         if (only_types)
             VINA_FOR_IN(i, *only_types)
                 if ((*only_types)[i] < wanted.size()) wanted[(*only_types)[i]] = true;
 
-        VINA_FOR(t1, data.dim())
+        VINA_FOR(t1, m_data.dim())
         {
-            VINA_RANGE(t2, t1, data.dim())
+            VINA_RANGE(t2, t1, m_data.dim())
             {
                 if (!wanted[t1] && !wanted[t2]) continue;
-                precalculate_element &p = data(t1, t2);
+                precalculate_element &p = m_data(t1, t2);
+                p = precalculate_element(m_n, m_factor);
                 // init smooth[].first
                 VINA_FOR_IN(i, p.smooth)
                 {
@@ -165,8 +167,6 @@ public:
                 p.init_from_smooth_fst(rs);
             }
         }
-
-        m_data = data;
     };
     fl eval_fast(sz type_pair_index, fl r2) const{
         assert(r2 <= m_max_cutoff_sqr);
@@ -180,11 +180,14 @@ public:
     sz index_permissive(sz t1, sz t2) const { return m_data.index_permissive(t1, t2); }
     fl cutoff_sqr() const { return m_cutoff_sqr; }
     fl max_cutoff_sqr() const { return m_max_cutoff_sqr; }
+    sz table_size() const { return m_n; }
+    fl factor() const { return m_factor; }
     void widen(fl left, fl right){
         flv rs = calculate_rs();
         VINA_FOR(t1, m_data.dim())
         VINA_RANGE(t2, t1, m_data.dim())
-        m_data(t1, t2).widen(rs, left, right);
+        if (!m_data(t1, t2).smooth.empty())
+            m_data(t1, t2).widen(rs, left, right);
     };
 private:
     flv calculate_rs() const{
@@ -239,7 +242,7 @@ public:
             VINA_FOR(i, n_atoms) m_row[i] = i;
         }
 
-        triangular_matrix<precalculate_element> data(rows.size(), precalculate_element(m_n, m_factor));
+        m_data = triangular_matrix<precalculate_element>(rows.size(), precalculate_element(m_n, m_factor));
 
         VINA_CHECK(m_factor > epsilon_fl);
         VINA_CHECK(sz(m_max_cutoff_sqr * m_factor) + 1 < m_n); // cutoff_sqr * factor is the largest float we may end up converting into sz, then 1 can be added to the result
@@ -247,11 +250,11 @@ public:
 
         flv rs = calculate_rs();
 
-        VINA_FOR(i, data.dim())
+        VINA_FOR(i, m_data.dim())
         {
-            VINA_RANGE(j, i, data.dim())
+            VINA_RANGE(j, i, m_data.dim())
             {
-                precalculate_element &p = data(i, j);
+                precalculate_element &p = m_data(i, j);
                 // init smooth[].first
                 VINA_FOR_IN(k, p.smooth)
                 {
@@ -262,7 +265,6 @@ public:
                 p.init_from_smooth_fst(rs);
             }
         }
-        m_data = data;
 
         // vinaverse: dkoes_scoring's desolvation (charge-dependent, potentials.h) exactly per atom pair, so the tables
         // stay per XS type; per-atom S = w (s + k|q|) and V, zero for atoms it skips
@@ -301,7 +303,8 @@ public:
         flv rs = calculate_rs();
         VINA_FOR(t1, m_data.dim())
         VINA_RANGE(t2, t1, m_data.dim())
-        m_data(t1, t2).widen(rs, left, right);
+        if (!m_data(t1, t2).smooth.empty())
+            m_data(t1, t2).widen(rs, left, right);
     };
 private:
     flv calculate_rs() const{
