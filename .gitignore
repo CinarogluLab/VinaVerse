@@ -28,3 +28,6 @@ dist/
 *.o
 *.a
 *.so
+
+# MkDocs build output
+site/

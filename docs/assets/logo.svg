@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="8" fill="#EBF0FF"/>
+  <!-- Unified VinaVerse orbits (Dock stage: cobalt #3B5BDB) -->
+  <circle cx="60" cy="60" r="43" stroke="#3B5BDB" stroke-opacity="0.4" stroke-width="1.8" stroke-dasharray="5 3"/>
+  <circle cx="60" cy="60" r="27" stroke="#3B5BDB" stroke-opacity="0.7" stroke-width="2"/>
+  <line x1="60" y1="17" x2="60" y2="44" stroke="#3B5BDB" stroke-width="2.2"/>
+  <line x1="97" y1="38.5" x2="73" y2="52" stroke="#3B5BDB" stroke-width="2.2"/>
+  <line x1="97" y1="81.5" x2="73" y2="68" stroke="#3B5BDB" stroke-width="2.2"/>
+  <line x1="60" y1="103" x2="60" y2="76" stroke="#3B5BDB" stroke-width="2.2"/>
+  <line x1="23" y1="81.5" x2="47" y2="68" stroke="#3B5BDB" stroke-width="2.2"/>
+  <line x1="23" y1="38.5" x2="47" y2="52" stroke="#3B5BDB" stroke-width="2.2"/>
+  <circle cx="60" cy="17" r="5.5" fill="#3B5BDB"/>
+  <circle cx="97" cy="38.5" r="5.5" fill="#0C1726"/>
+  <circle cx="97" cy="81.5" r="5.5" fill="#3B5BDB"/>
+  <circle cx="60" cy="103" r="5.5" fill="#0C1726"/>
+  <circle cx="23" cy="81.5" r="5.5" fill="#3B5BDB"/>
+  <circle cx="23" cy="38.5" r="5.5" fill="#0C1726"/>
+  <!-- Central vv_core engine -->
+  <circle cx="60" cy="60" r="16" fill="#0C1726"/>
+  <circle cx="60" cy="60" r="6.5" fill="#EBF0FF"/>
+</svg>
